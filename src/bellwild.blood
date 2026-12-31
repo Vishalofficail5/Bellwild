@@ -1,0 +1,476 @@
+namespace bellwild
+
+// The host owns this contiguous buffer. All coordinates are on the ground
+// plane. A separate height is used for the airborne portion of a dive.
+@repr(C)
+pub struct World {
+    x: f64, y: f64, face: f64, hp: f64, maxhp: f64, stamina: f64, flask: f64
+    stride: f64, moving: f64, roll: f64, rollangle: f64, inv: f64, lock: f64
+    guard: f64, parry: f64, hurt: f64, heal: f64, swing: f64, chain: f64
+    combo: f64, hit: f64, swingface: f64, kickx: f64, kicky: f64
+    boss: f64, bx: f64, by: f64, bf: f64, bhp: f64, bmax: f64, stagger: f64
+    homeX: f64, homeY: f64, mode: f64, timer: f64, duration: f64, turn: f64
+    attack: f64, tx: f64, ty: f64, ox: f64, oy: f64, height: f64, march: f64
+    bhurt: f64, radius: f64, impacted: f64, stun: f64, bstep: f64
+    wins: f64, relics: f64, camp: f64, focus: f64, notice: f64, flash: f64
+    clock: f64, intro: f64, freeze: f64, end: f64, death: f64, rage: f64
+    slashEvent: f64, hitEvent: f64, blowEvent: f64, defendEvent: f64, castEvent: f64
+}
+
+fn distance(x: f64, y: f64) -> f64 { (x*x + y*y).sqrt() }
+fn dec(t: f64, dt: f64) -> f64 { (t - dt).max(0.0) }
+fn bit(id: f64) -> f64 { if id == 1.0 { 1.0 } else if id == 2.0 { 2.0 } else { 4.0 } }
+fn has(mask: f64, id: f64) -> bool {
+    let v = mask / bit(id)
+    v.floor() > (v * 0.5).floor() * 2.0
+}
+
+fn activate(mut w: World, id: f64, x: f64, y: f64) {
+    w.boss = id
+    w.homeX = x
+    w.homeY = y
+    w.bx = x
+    w.by = y
+    w.bf = std.f64.atan2(w.y - y, w.x - x)
+    w.bmax = if id == 1.0 { 835.0 } else if id == 2.0 { 895.0 } else { 790.0 }
+    w.bhp = w.bmax
+    w.stagger = 0.0
+    w.mode = 0.0
+    w.timer = 1.2
+    w.duration = 1.2
+    w.turn = 0.0
+    w.rage = 0.0
+    w.height = 0.0
+    w.intro = 2.45
+    w.bhurt = 0.0
+    w.attack = 0.0
+    w.march = 0.0
+    w.stun = 0.0
+    w.impacted = 0.0
+}
+
+fn places(mut w: World, sites: [f64], interact: bool) {
+    w.focus = 0.0
+    for i in 0..9 {
+        let x = sites[i*2]
+        let y = sites[i*2+1]
+        let id = if i == 0 || i == 3 || i == 6 { 1.0 } else if i == 1 || i == 4 || i == 7 { 2.0 } else { 3.0 }
+        let d = distance(x-w.x, y-w.y)
+        if i < 3 {
+            if w.boss == 0.0 && d < 218.0 && !has(w.wins, id) {
+                activate(mut w, id, x, y)
+            }
+        } else if d < 47.0 && w.boss == 0.0 {
+            if i < 6 {
+                w.focus = id
+                if interact {
+                    w.camp = id
+                    w.hp = w.maxhp
+                    w.flask = 3.0
+                    w.heal = 0.7
+                    w.notice = 1.0
+                    w.flash = 2.0
+                }
+            } else if !has(w.relics, id) {
+                w.focus = id + 3.0
+                if interact {
+                    w.relics = w.relics + bit(id)
+                    w.maxhp = w.maxhp + 15.0
+                    w.hp = w.maxhp
+                    w.heal = 0.9
+                    w.notice = 2.0
+                    w.flash = 3.0
+                }
+            }
+        }
+    }
+}
+
+@export("bw_start")
+pub fn start(mut w: World, sites: [f64], wins: f64, relics: f64, camp: f64) {
+    w.wins = wins
+    w.relics = relics
+    w.camp = camp.max(1.0)
+    w.maxhp = 100.0
+    for i in 0..3 {
+        if has(relics, i.to_f64() + 1.0) { w.maxhp = w.maxhp + 15.0 }
+    }
+    w.hp = w.maxhp
+    w.stamina = 100.0
+    w.flask = 3.0
+    w.face = -0.41
+    if camp == 0.0 {
+        w.x = sites[0] - 143.0
+        w.y = sites[1] + 67.0
+    } else {
+        let slot = if camp == 1.0 { 6 } else if camp == 2.0 { 8 } else { 10 }
+        w.x = sites[slot] + 14.0
+        w.y = sites[slot+1] + 31.0
+    }
+    places(mut w, sites, false)
+    w.intro = 0.0
+}
+
+// 0 idle / approach, 1 wind-up, 2 strike, 3 recovery, 4 exposed, 5 fading.
+fn phase(mut w: World, mode: f64, time: f64) {
+    w.mode = mode
+    w.duration = time
+    w.timer = time
+}
+
+fn expose(mut w: World, time: f64) {
+    phase(mut w, 4.0, time)
+    w.height = 0.0
+    w.stagger = 0.0
+    w.stun = time
+    w.march = 0.0
+}
+
+fn hurt(mut w: World, dmg: f64, dir: f64) {
+    if w.inv > 0.0 || w.hp <= 0.0 || w.bhp <= 0.0 { return }
+    if w.guard > 0.0 {
+        if w.parry > 0.0 {
+            w.stagger = w.stagger + 47.0
+            w.inv = 0.38
+            w.freeze = 0.065
+            w.defendEvent = 2.0
+            w.stamina = (w.stamina + 24.0).min(100.0)
+            return
+        }
+        if w.stamina >= 19.0 {
+            w.stamina = w.stamina - 19.0
+            w.inv = 0.36
+            w.defendEvent = 1.0
+            w.kickx = dir.cos()*70.0
+            w.kicky = dir.sin()*70.0
+            return
+        }
+    }
+    w.hp = dec(w.hp, dmg)
+    w.inv = 0.69
+    w.hurt = 0.38
+    w.lock = 0.22
+    w.freeze = 0.055
+    w.swing = 0.0
+    w.guard = 0.0
+    w.kickx = dir.cos()*195.0
+    w.kicky = dir.sin()*195.0
+    w.blowEvent = dmg
+    if w.hp <= 0.0 { w.death = 1.5 }
+}
+
+fn sword(mut w: World) {
+    if w.boss == 0.0 || w.bhp <= 0.0 || w.height > 35.0 || w.hit > 0.0 { return }
+    let dx = w.bx - w.x
+    let dy = w.by - w.y
+    let d = distance(dx,dy)
+    if d > 78.0 || (dx*w.swingface.cos() + dy*w.swingface.sin() < -0.1*d && w.combo != 3.0) { return }
+    w.hit = 1.0
+    let power = if w.combo == 3.0 { 16.0 } else { 8.0 }
+    let shell = w.attack == 3.0 && w.mode == 1.0 && w.timer < 0.65
+    let mult = if w.mode == 4.0 { 1.55 } else if shell { 0.24 } else { 1.0 }
+    w.hitEvent = (power + (w.maxhp - 100.0)/7.5)*mult
+    w.bhp = dec(w.bhp, w.hitEvent)
+    w.bhurt = 0.14
+    w.freeze = if w.combo == 3.0 { 0.055 } else { 0.027 }
+    if w.mode != 4.0 { w.stagger = w.stagger + power*0.46 }
+    if w.bhp <= 0.0 {
+        w.wins = w.wins + bit(w.boss)
+        w.flash = 3.2
+        w.notice = 3.0
+        w.hp = w.maxhp
+        w.flask = 3.0
+        w.freeze = 0.14
+        phase(mut w, 5.0, 1.7)
+    }
+}
+
+priv fn player(mut w: World, dt: f64, ax: f64, ay: f64, strike: bool, dodge: bool, block: bool, drink: bool) {
+    let length = distance(ax,ay)
+    let dx = ax / length.max(1.0)
+    let dy = ay / length.max(1.0)
+    let aiming = w.boss > 0.0 && w.bhp > 0.0
+    let toward = std.f64.atan2(w.by-w.y,w.bx-w.x)
+    w.lock = dec(w.lock,dt)
+    w.roll = dec(w.roll,dt)
+    w.inv = dec(w.inv,dt)
+    w.hurt = dec(w.hurt,dt)
+    w.heal = dec(w.heal,dt)
+    w.parry = dec(w.parry,dt)
+    w.chain = dec(w.chain,dt)
+    w.swing = dec(w.swing,dt)
+    if (block || dodge) && w.swing > 0.0 && w.swing < 0.18 {
+        w.swing = 0.0
+        w.lock = 0.0
+    }
+    if w.lock == 0.0 {
+        if length > 0.1 { w.face = std.f64.atan2(dy,dx) }
+        if dodge && w.stamina >= 20.0 {
+            w.rollangle = if length > 0.1 { w.face } else if aiming { toward + 3.14159 } else { w.face }
+            w.face = w.rollangle
+            w.stamina = w.stamina - 20.0
+            w.inv = 0.31
+            w.roll = 0.27
+            w.lock = 0.31
+            w.swing = 0.0
+        } else if drink && w.flask > 0.0 && w.hp < w.maxhp {
+            w.hp = (w.hp+45.0).min(w.maxhp)
+            w.heal = 0.72
+            w.flask = w.flask - 1.0
+            w.lock = 0.42
+        } else if strike && !block {
+            w.combo = if w.chain == 0.0 || w.combo >= 3.0 { 1.0 } else { w.combo + 1.0 }
+            w.chain = 0.78
+            w.face = if aiming { toward } else { w.face }
+            w.swingface = w.face
+            w.hit = 0.0
+            w.swing = 0.32
+            w.lock = if w.combo == 3.0 { 0.49 } else { 0.32 }
+            w.slashEvent = w.combo
+        }
+    }
+    if block && w.lock == 0.0 && w.stamina >= 2.0 {
+        if w.guard == 0.0 { w.parry = 0.17 }
+        w.guard = 1.0
+        if aiming { w.face = toward }
+    } else {
+        w.guard = 0.0
+        if w.roll == 0.0 { w.stamina = (w.stamina + dt*24.0).min(100.0) }
+    }
+    let speed = if w.guard > 0.0 { 65.0 } else if w.lock > 0.0 { 40.0 } else { 151.0 }
+    w.moving = length.min(1.0)
+    w.stride = w.stride + dt * speed * w.moving * 0.137
+    if w.roll > 0.0 {
+        speed = 0.0
+        let dash = 170.0 + w.roll*890.0
+        w.x = w.x + w.rollangle.cos()*dt*dash
+        w.y = w.y + w.rollangle.sin()*dt*dash
+    } else if w.swing > 0.045 {
+        if w.swing > 0.18 {
+            w.x = w.x + w.swingface.cos()*dt*108.0
+            w.y = w.y + w.swingface.sin()*dt*108.0
+        }
+        if w.swing < 0.237 { sword(mut w) }
+    }
+    w.x = w.x + (dx*speed + w.kickx)*dt
+    w.y = w.y + (dy*speed + w.kicky)*dt
+    w.kickx = w.kickx * (1.0 - dt*10.0)
+    w.kicky = w.kicky * (1.0 - dt*10.0)
+}
+
+// Shots are independent of the current attack. Six lanes per slot contain
+// position, velocity, remaining lifetime and the type of projectile.
+fn volley(w: World, mut shots: [f64], n: f64, spread: f64, speed: f64) {
+    let id = 0.0
+    for i in 0..32 {
+        let k = i*6
+        if shots[k+4] <= 0.0 {
+            let a = w.bf + (id - (n-1.0)*0.5)*spread
+            shots[k] = w.bx + 28.0*a.cos()
+            shots[k+1] = w.by + 28.0*a.sin()
+            shots[k+2] = speed*a.cos()
+            shots[k+3] = speed*a.sin()
+            shots[k+4] = 2.4
+            shots[k+5] = w.boss
+            id = id + 1.0
+            if id >= n { break }
+        }
+    }
+}
+
+fn fly(mut w: World, mut shots: [f64], dt: f64) {
+    for i in 0..32 {
+        let k = i*6
+        if shots[k+4] > 0.0 {
+            shots[k+4] = dec(shots[k+4],dt)
+            shots[k] = shots[k] + shots[k+2]*dt
+            shots[k+1] = shots[k+1] + shots[k+3]*dt
+            if w.boss == 0.0 || w.mode == 5.0 {
+                shots[k+4] = 0.0
+            } else if distance(shots[k]-w.x, shots[k+1]-w.y) < 16.0 {
+                hurt(mut w, 12.0, std.f64.atan2(shots[k+3],shots[k+2]))
+                shots[k+4] = 0.0
+            }
+        }
+    }
+}
+
+// 1 pincer, 2 overhead smash, 3 shell dive, 4 charge, 5 nova, 6 fan, 7 swoop.
+fn windup(mut w: World, d: f64) {
+    let cycle = w.turn - (w.turn*0.2).floor()*5.0
+    w.turn = w.turn + 1.0
+    w.attack = if w.boss == 1.0 {
+        if cycle == 2.0 || d > 143.0 { 3.0 } else if cycle == 1.0 || cycle == 4.0 { 2.0 } else { 1.0 }
+    } else if w.boss == 2.0 {
+        if cycle == 1.0 || cycle == 4.0 { 5.0 } else if d > 98.0 || cycle == 0.0 || cycle == 3.0 { 4.0 } else { 2.0 }
+    } else {
+        if cycle == 1.0 || cycle == 3.0 { 7.0 } else if cycle == 4.0 { 5.0 } else { 6.0 }
+    }
+    let a = w.attack
+    let reach: f64 = if a == 4.0 { 245.0 } else if a == 7.0 { 200.0 } else if a == 3.0 { 225.0 } else { 32.0 }
+    let advance = if a >= 5.0 && a != 7.0 { 0.0 } else if a == 4.0 { d+59.0 } else if a == 3.0 || a == 7.0 { d } else { (d-59.0).max(0.0) }
+    let x = w.bx + w.bf.cos()*reach.min(advance) - w.homeX
+    let y = w.by + w.bf.sin()*reach.min(advance) - w.homeY
+    let limit = (distance(x,y)/204.0).max(1.0)
+    w.tx = w.homeX + x/limit
+    w.ty = w.homeY + y/limit
+    w.ox = w.bx
+    w.oy = w.by
+    w.radius = if a == 1.0 { 98.0 } else if a == 2.0 { 113.0 } else if a == 3.0 { 81.0 } else if a == 4.0 { 45.0 } else if a == 5.0 { 79.0 } else if a == 7.0 { 66.0 } else { 0.0 }
+    let t = if a == 3.0 { 1.12 } else if a == 1.0 { 0.57 } else { 0.84 }
+    w.impacted = 0.0
+    phase(mut w, 1.0, t - w.rage*0.09)
+}
+
+fn enemy(mut w: World, mut shots: [f64], dt: f64) {
+    let dx = w.x - w.bx
+    let dy = w.y - w.by
+    let d = distance(dx,dy)
+    w.timer = dec(w.timer,dt)
+    w.bhurt = dec(w.bhurt,dt)
+    w.stun = dec(w.stun,dt)
+    w.march = 0.0
+    w.intro = dec(w.intro,dt)
+    if w.mode == 5.0 {
+        if w.timer <= 0.0 {
+            w.boss = 0.0
+            if w.wins == 7.0 { w.end = 1.0 }
+        }
+        return
+    }
+    if distance(w.x-w.homeX,w.y-w.homeY) > 327.0 {
+        w.boss = 0.0
+        w.notice = 4.0
+        w.flash = 1.6
+        return
+    }
+    if w.bhp < 0.46*w.bmax { w.rage = 1.0 }
+    if w.stagger >= 100.0 && w.height == 0.0 && w.mode != 4.0 {
+        expose(mut w, 2.4)
+    }
+    if w.boss == 1.0 && w.intro > 1.2 {
+        w.timer = 0.9
+        return
+    }
+    if w.mode == 0.0 {
+        let bearing = std.f64.atan2(dy,dx)
+        let diff = bearing - w.bf
+        w.bf = w.bf + std.f64.atan2(diff.sin(),diff.cos()) * (dt*7.3).min(1.0)
+        let ranged = w.boss == 3.0
+        let goal = if ranged { 129.0 } else { 78.0 }
+        let speed = if d > goal { 54.0 + 20.0*w.rage } else if d < 75.0 && ranged { -38.0 } else { 0.0 }
+        let strafe = if ranged { 41.0 } else { 0.0 }
+        let mx = w.bx + dt*(speed*w.bf.cos() - strafe*w.bf.sin())
+        let my = w.by + dt*(speed*w.bf.sin() + strafe*w.bf.cos())
+        if distance(mx-w.homeX,my-w.homeY) < 206.0 {
+            w.bx = mx
+            w.by = my
+            w.march = speed.abs()
+            w.bstep = w.bstep + dt*(speed.abs()+strafe)*0.14
+        }
+        if w.timer == 0.0 && (d < 109.0 || w.boss != 1.0 || w.turn > 0.0 || d > 180.0 || w.march == 0.0) {
+            windup(mut w, d)
+        }
+    } else if w.mode == 1.0 {
+        if w.timer == 0.0 {
+            let t = if w.attack == 3.0 || w.attack == 7.0 { 0.58 } else if w.attack == 4.0 { 0.42 } else { 0.32 }
+            phase(mut w, 2.0, t)
+        }
+    } else if w.mode == 2.0 {
+        let a = w.attack
+        let p = 1.0-w.timer/w.duration
+        let leap = a == 3.0 || a == 7.0
+        let walk = if leap || a == 4.0 { p } else { (p*2.8).min(1.0) }
+        w.bx = w.ox + (w.tx - w.ox)*walk
+        w.by = w.oy + (w.ty - w.oy)*walk
+        if leap { w.height = 4.0*p*(1.0-p)*103.0 }
+        if a == 4.0 {
+            if distance(w.x-w.bx, w.y-w.by) < 48.0 && w.impacted == 0.0 {
+                hurt(mut w, 22.0, w.bf)
+                w.impacted = 1.0
+            }
+            w.bstep = w.bstep + 22.0*dt
+            w.march = 120.0
+        } else if w.impacted == 0.0 && ((leap && p > 0.93) || (!leap && p > 0.35)) {
+            w.impacted = 1.0
+            w.castEvent = a
+            let vx = w.x-w.bx
+            let vy = w.y-w.by
+            let dist = distance(vx,vy)
+            let facing = vx*w.bf.cos()+vy*w.bf.sin()
+            if dist < w.radius && (a > 2.0 || facing > dist*0.18) {
+                let damage = if a == 1.0 { 14.0 } else if a == 3.0 { 24.0 } else { 19.0 }
+                hurt(mut w, damage, std.f64.atan2(vy,vx))
+            }
+            if a == 5.0 {
+                volley(w, mut shots, 12.0, 0.52359878, 115.0 + 30.0*w.rage)
+            } else if a == 6.0 {
+                volley(w, mut shots, 5.0+2.0*w.rage, 0.27, 161.0)
+            }
+        }
+        if w.timer == 0.0 {
+            w.height = 0.0
+            if a == 3.0 { expose(mut w, 1.84) }
+            else { phase(mut w, 3.0, if a == 1.0 { 0.47 } else { 0.81 }) }
+        }
+    } else if w.timer == 0.0 {
+        phase(mut w, 0.0, 0.58 - w.rage*0.21)
+    }
+}
+
+fn push(mut w: World, x: f64, y: f64, r: f64) {
+    let dx = w.x-x
+    let dy = w.y-y
+    if dx.abs() < r && dy.abs() < r {
+        let d = distance(dx,dy)
+        if d < r {
+            if d < 0.001 { w.x = x+r }
+            else {
+                w.x = x+dx*r/d
+                w.y = y+dy*r/d
+            }
+        }
+    }
+}
+
+@export("bw_step")
+pub fn step(mut w: World, sites: [f64], walls: [f64], mut shots: [f64], dt: f64,
+            ax: f64, ay: f64, buttons: u32) {
+    w.slashEvent = 0.0
+    w.hitEvent = 0.0
+    w.blowEvent = 0.0
+    w.defendEvent = 0.0
+    w.castEvent = 0.0
+    if w.freeze > 0.0 {
+        w.freeze = dec(w.freeze,dt)
+        return
+    }
+    if w.hp == 0.0 {
+        w.death = dec(w.death,dt)
+        return
+    }
+    w.clock = w.clock + dt
+    w.flash = dec(w.flash,dt)
+    // Standard input mask for keyboard, pointer and touch controllers.
+    let strike = (buttons & 1) != 0
+    let dodge = (buttons & 2) != 0
+    let block = (buttons & 4) != 0
+    let drink = (buttons & 8) != 0
+    player(mut w,dt,ax,ay,strike,dodge,block,drink)
+    places(mut w, sites, (buttons & 16) != 0)
+    if w.boss > 0.0 { enemy(mut w, mut shots, dt) }
+    fly(mut w,mut shots,dt)
+    if w.boss > 0.0 && w.bhp > 0.0 && w.height < 20.0 && w.roll == 0.0 {
+        let bx = w.bx
+        let by = w.by
+        push(mut w, bx, by, 43.0)
+    }
+    for i in 0..(walls.len()/3) {
+        push(mut w, walls[i*3], walls[i*3+1], walls[i*3+2]+7.0)
+    }
+    let edge = distance(w.x/1110.0,w.y/1020.0)
+    if edge > 1.0 {
+        w.x = w.x/edge
+        w.y = w.y/edge
+    }
+}

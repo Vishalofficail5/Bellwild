@@ -1,0 +1,1 @@
+Package { name: "bellwild", ffi: Ffi { symbols: ["bw_*"] } }
