@@ -1,5 +1,7 @@
 # Bellwild · The Five Wardens
 
+[ब्राउज़र में खेलें](https://bellwild-five-wardens.vercel.app/)
+
 अलाव के पास से दाईं ओर जाएँ। मैदान में पड़ी घंटी से पहला बॉस निकलेगा। उसकी उठी हुई चिमटी देखकर बचने की तैयारी करें। लाल घेरे से बाहर निकलने के बाद सफ़ेद लहर पर भी नज़र रखें। हमला रोकने के लिए वार लगने से ठीक पहले ढाल उठाएँ। बॉस की नारंगी पट्टी के नीचे वाली पट्टी भरते ही कुछ देर के लिए उसका बचाव टूट जाता है। **NOW!** दिखे तो पास जाकर मल्टी-अटैक करें।
 
 पैकेज में दी गई `Bellwild.html` ब्राउज़र में खोलें। गेम चलाने के लिए Blood या इंटरनेट की ज़रूरत नहीं है। फ़ोन आड़ा रखने से वीडियो जैसा चौड़ा दृश्य मिलता है। बाईं ओर उँगली खिसकाकर चलें। दाईं ओर तलवार, ढाल, दवा, रोल, डैश और मल्टी-अटैक के बटन हैं। दो तीर डैश का और तीन धारियाँ मल्टी-अटैक का निशान हैं।
@@ -60,6 +62,10 @@ python3 -m http.server 3000 --directory build
 ```
 
 Visit [localhost](http://127.0.0.1:3000/). Use `python3 build.py --bake` after changing terrain generation. It uses Chromium and Python Playwright. For an unbaked development build, run `python3 build.py --live`. The `--web-only` flag reuses an already built `build/game.wasm`.
+
+### Static deployment
+
+Vercel can run `python3 build.py --hosted` with no third-party dependencies. It assembles the page using the checked-in terrain and compiled Blood module in `runtime/`. Run `python3 build.py --release-assets` and commit the updated module and source digest after changing Blood. Use `--bake` too when terrain changes. For a manual deployment, serve only `build/index.html` as the root page.
 
 ### Verification
 

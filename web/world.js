@@ -1,5 +1,5 @@
 // Ground coordinates in pixels before the orthographic projection.
-const S=.575, C=Math.sqrt(1-S*S), TAU=Math.PI*2, PI=Math.PI;
+const S=.606, C=Math.sqrt(1-S*S), TAU=Math.PI*2, PI=Math.PI;
 const {sin,cos,hypot,abs,floor,round,min,max,sqrt,atan2}=Math;
 const clamp=(n,a=0,b=1)=>min(b,max(a,n)), mix=(a,b,f)=>a+(b-a)*f;
 function rng(seed){return ()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)}
@@ -98,10 +98,13 @@ function makeGround(){
       let branches=noise((x+1.74*z)*.016,z*.012)*.62+noise(x*.033,z*.045)*.38;
       light=clamp(light+.06-.22*clamp((branches-.59)*6)+.04*clamp((q-.55)*5));
       let camp=clamp(1-min((x+670)**2+(y-304)**2,(x-263)**2+(y-339)**2,(x+190)**2+(y+489)**2,(x+852)**2+(y+557)**2,(x-840)**2+(y+640)**2)/9250);
-      light=clamp(light+camp*.48);
+      // Broad canopy shadows break into clusters of leaf-sized flecks.
+      let patch=noise((x+1.52*z)*.014+15,z*.019)*.66+q*.24+b*.10;
+      let shade=clamp((patch-.61)*6.4);
+      light=clamp(light+.043-.22*shade+camp*.47);
       let pathval=data[index+3]/255;
       let pathMix=clamp((pathval+(b-.5)*.29+(q-.5)*.35-.41)*6.3);
-      let roadLight=clamp(light+.05+(q-.5)*.23+(b-.5)*.23+(u-.5)*.1);
+      let roadLight=clamp(light+.095+(q-.5)*.23+(b-.5)*.23+(u-.5)*.1);
       let gravel=u<.045+.3*(b>.74)?-.12:0;
       let pool=n*.66+q*.25+b*.09;
       let lake=border>1.04+(n-.5)*.07;
@@ -115,6 +118,11 @@ function makeGround(){
         if(ash)land=mix(land,ramp[6][tone][c],ash);
         let value=mix(land,r[c],pathMix);
         if(water&&(noise(x*.029,z*.63)>.83||border<1.045&&lake))value+=42;
+        if(!water){
+          let cool=clamp((.51-light)*2.6);
+          value+=cool*[-4,1,12][c];
+          if(!moon&&!ash&&!marsh)value+=clearing*[-5,-2,3][c]
+        }
         data[index+c]=value
       }
       data[index+3]=255;
@@ -139,8 +147,8 @@ function makeGround(){
         if(rand()<.17)continue;
         let a=(j+rand()*.22)*TAU/count,d=99+ring*38+rand()*14;
         let x=cx+cos(a)*d,z=(cy+sin(a)*d)*S;
-        let id=sample(x,z),size=17+rand()*16;
-        g.save();g.translate(x,z);g.scale(1,S);g.rotate(a+rand()*.43);
+        let id=sample(x,z),size=15+rand()*17;
+        g.save();g.translate(x,z);g.scale(1,S);g.rotate(a+rand()*.87);
         let h=size*.5,w=h*(.83+rand()*.4),t=rand()*6;
         let pts=[-w+t,-h,w-2,-h,w,-h+3,w,h-3,w-t,h,-w+1,h,-w,-h+t];
         g.save();g.translate(1.8*sin(a)-cos(a),1.8*cos(a)+sin(a));poly(g,'#051533b0',...pts);g.restore();
@@ -168,6 +176,21 @@ function makeGround(){
       if(flowers&&rand()<.44){
         let r=rand(),col=r<.45?'#ffffc8':r<.62?'#fff35e':r<.8?'#a6eaff':'#ffae6a';
         g.fillStyle=col;g.globalAlpha=.54+v*.0028;g.fillRect(xx+1,round(zz-h),rand()<.5?1:2,rand()<.53?1:2);g.globalAlpha=1
+      }
+    }
+  }
+  // Patches of meadow flowers along the verges, clear of the fight.
+  const meadow=rng(736);
+  for(let [cx,cy] of arenas){
+    for(let j=0;j<97;j++){
+      let a=meadow()*TAU,r=202+meadow()*138;
+      let x=cx+r*cos(a),z=(cy+sin(a)*r)*S,id=sample(x,z);
+      if(data[id]>data[id+1]||data[id+1]<62)continue;
+      let tint=['#e6fff9','#fff671','#eaffb5','#fee7b7'][floor(meadow()*4)];
+      for(let k=0;k<17;k++){
+        let u=round(x+meadow()*52-26),v=round(z+meadow()*20-10),h=2+meadow()*6;
+        poly(g,'#b1dc5f63',u-1,v,u+1,v-h,u+1,v);
+        if(meadow()<.68){g.fillStyle=tint;g.globalAlpha=.52+meadow()*.44;g.fillRect(u,round(v-h),1.7,1.3);g.globalAlpha=1}
       }
     }
   }

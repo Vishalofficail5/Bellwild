@@ -2,6 +2,7 @@
 from pathlib import Path
 import base64
 import json
+import hashlib
 import re
 import shutil
 import subprocess
@@ -11,10 +12,21 @@ base = Path(__file__).resolve().parent
 out = base / "build"
 out.mkdir(exist_ok=True)
 asset = base / "web/atlas.json"
-if "--web-only" not in sys.argv:
+# A hosted build can use the verified release binary without the Blood toolchain.
+release = base / "runtime"
+source_digest = hashlib.sha256((base / "src/bellwild.blood").read_bytes()).hexdigest()
+if "--hosted" in sys.argv:
+    if source_digest != (release / "source.sha256").read_text().strip():
+        sys.exit("Run python3 build.py --release-assets after changing the Blood source.")
+    shutil.copyfile(release / "game.wasm", out / "game.wasm")
+elif "--web-only" not in sys.argv:
     subprocess.run(["blood", "build", "bellwild", "--release", "--target",
                     "wasm32-unknown-unknown", "--emit", "cdylib", "-o", "build/game.wasm"],
                    cwd=base, check=True)
+    if "--release-assets" in sys.argv:
+        release.mkdir(exist_ok=True)
+        shutil.copyfile(out / "game.wasm", release / "game.wasm")
+        (release / "source.sha256").write_text(source_digest + "\n")
 
 world = (base / "web/world.js").read_text()
 if "--bake" in sys.argv:

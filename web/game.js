@@ -11,7 +11,7 @@ function resize(){
 }
 resize();addEventListener('resize',resize);
 let w={},core,ptr,worldMem,siteMem,wallMem,shotMem,ground;
-let cx,cy,camX,camY,started=false,scene='play',t=0,shake=0;
+let cx,cy,camX,camY,viewVX=0,viewVY=0,started=false,scene='play',t=0,shake=0;
 let effects=[],keys=new Set(),held={},queue={},last=0,debt=0;
 const X=x=>round((x-cx+W/2)*R)/R,Y=y=>round(((y-cy)*S+H/2)*R)/R;
 function read(){for(let i=0;i<fields.length;i++)w[fields[i]]=worldMem[i]}
@@ -29,18 +29,27 @@ function sleepingBell(){
   return !w.boss && !(w.wins&1) && hypot(w.x-arenas[0][0],w.y-arenas[0][1])<530
 }
 function camera(dt){
-  let amount=w.boss ? .445 : 0;
-  let x=mix(w.x,w.bx,amount),y=mix(w.y,w.by,amount)-19;
-  if(sleepingBell()){
-    let [u,v]=arenas[0],q=.35*clamp((485-hypot(u-w.x,v-w.y))/240);
-    x=mix(x,u,q);y=mix(y,v-19,q)
+  // Stay close to the knight on the approach, then frame both fighters.
+  let d=hypot(w.bx-w.x,w.by-w.y);
+  let inFight=w.boss?ease((2.45-w.intro)/1.28)*(w.mode===5?ease(w.timer/1.7):1):0;
+  let amount=inFight*mix(.455,.29,ease((d-122)/135));
+  let x=mix(w.x,w.bx,amount),y=mix(w.y,w.by,amount)-20;
+  if(sleepingBell()||w.boss===1&&w.intro>1.17){
+    let [u,v]=arenas[0],q=.135*clamp((490-hypot(u-w.x,v-w.y))/200)*(1-inFight);
+    x=mix(x,u,q);y=mix(y,v-20,q)
   }
-  if(w.boss&&w.height>0)y-=w.height*.44;
-  if(!w.boss&&w.moving){x+=cos(w.face)*20;y+=sin(w.face)*18}
+  if(w.boss&&w.height>0)y-=w.height*.24;
+  x+=w.runX*15*(1-inFight);y+=w.runY*14*(1-inFight);
   x=clamp(x,-tw+W*.5,tw-W*.5);
   y=clamp(y,(-th+H*.5)/S,(th-H*.5)/S);
-  let follow=dt>=1?1:1-Math.exp(-dt*(w.dash?5:8.3));
-  camX=mix(camX,x,follow);camY=mix(camY,y,follow);
+  // Analytic critically damped spring. No camera snap on dash or direction change.
+  if(dt>=1){camX=x;camY=y;viewVX=viewVY=0}
+  else {
+    let f=w.dash?12:18,decay=Math.exp(-f*dt);
+    let mx=(viewVX+(camX-x)*f)*dt,my=(viewVY+(camY-y)*f)*dt;
+    camX=x+(camX-x+mx)*decay;camY=y+(camY-y+my)*decay;
+    viewVX=(viewVX-f*mx)*decay;viewVY=(viewVY-f*my)*decay
+  }
   cx=camX+shake*(Math.random()-.5);cy=camY+shake*(Math.random()-.5);
   shake=max(0,shake-dt*34)
 }
@@ -155,7 +164,7 @@ function air(){
     let x=(i+.74)*317-(cx*.16+cy*.21)%317+sin(t*.31+i)*13;
     let shaft=c.createLinearGradient(x-80,0,x+80,0);
     for(let [p,a] of [[0,0],[.14,.05],[.33,.16],[.45,.14],[.5,.04],[.59,.07],[.63,.13],[.76,.02],[1,0]])shaft.addColorStop(p,'rgba(100,189,252,'+a+')');
-    c.globalAlpha=.62+sin(i*2+t*.38)*.23;
+    c.globalAlpha=.72+sin(i*2+t*.38)*.24;
     c.fillStyle=shaft;c.fillRect(x-80,0,160,H);
     let narrow=c.createLinearGradient(x-25,0,x+28,0);
     narrow.addColorStop(0,'#4ea4ff00');narrow.addColorStop(.54,'#73beff22');narrow.addColorStop(1,'#368fff00');
@@ -364,7 +373,7 @@ function tick(dt){
   if(w.hp<=0&&w.death<=0)show('dead');
   if(w.moving&&w.hp&&w.freeze<=0){
     stepPeriod+=dt;
-    if(stepPeriod>.18){stepPeriod=0;sound('step');burst(w.x,w.y,3,['#d7c685','#939987'],1,25)}
+    if(stepPeriod>.173){stepPeriod=0;sound('step');burst(w.x,w.y,3,['#d7c685','#939987'],1,25)}
   }
   if(w.roll&&Math.random()<.42)burst(w.x,w.y,2,['#ece0c1'],1,40);
   if(wind)wind.frequency.value=540+sin(t*.46)*116;

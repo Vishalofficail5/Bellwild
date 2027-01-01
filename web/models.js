@@ -86,7 +86,7 @@ function bend(col,r,...points){
 const iron=0x899dc1,silver=0xd0e9fa,navy=0x23304a,coal=0x170f24,gold=0xe5a63e,trim=0xffdd85,red=0xbe142b,velvet=0x710c26;
 const ease=n=>(n=clamp(n),n*n*(3-2*n));
 function poseHeight(w,t){
-  return abs(sin(w.stride))*w.moving*(w.roll||w.dash?0:1)*2+sin(t*3)*.55-(w.guard||w.hurt?2:0)-(w.dash?3:0)
+  return (1-cos(w.stride*2))*w.moving*(w.roll||w.dash?0:1)*1.22+sin(t*3)*.55-(w.guard||w.hurt?2:0)-(w.dash?3:0)
 }
 // Grip, sword mesh and attack ribbon all use the same local-space joints.
 // Forward is +X. The right elbow stays outside the line of the blade.
@@ -113,14 +113,15 @@ function knight(w,t){
   let blade=swordPose(w,t,progress);
   for(let i of [-1,1]){
     let lift=max(0,i*cos(w.stride)*walking);
-    let step=i*(s*7.5+lunge*8);
-    let knee=[2+step*.53+lift*3,i*4,8+stride+lift*2],foot=[step,i*4,2.3+lift*5.5];
+    let step=i*(s*8.3+lunge*8);
+    let drift=w.moving?(-sin(w.face)*w.runX+cos(w.face)*w.runY):0;
+    let knee=[2+step*.53+lift*4,i*4+drift*step*.4,8+stride+lift*2.6],foot=[step*(1-.65*abs(drift)),i*4+drift*step*.72,2.3+lift*6.2];
     rod([0,i*3,16+z],knee,3.2,2.8,navy);
     rod(knee,foot,2.65,2,iron);egg(add(foot,[1,0,0]),3.8,2.6,2.3,0x493345);
     egg(knee,2.8,2.7,2.8,iron)
   }
   // Two layers of cloth, the gold piping follows the lower edge.
-  let tail=walking*10+4+lunge*11, wave=sin(t*8)*2+sin(progress*TAU)*4;
+  let tail=walking*10+4+lunge*11, wave=sin(t*8)*1.6+sin(progress*TAU)*4+walking*sin(w.stride-.65)*2.6;
   for(let i=-2;i<2;i++){
     let p=j=>[-4,3*j,25+z],q=j=>[-8-tail*.5+abs(j),4*j+wave,15+z+walking*4+lunge*5],
         r=j=>[-7-tail+sin(j*4+t*6)*1.5,4*j+wave*1.5,5+z+walking*10+lunge*11+abs(j*1.6)+sin(t*7+j)];

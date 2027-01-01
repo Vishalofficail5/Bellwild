@@ -5,7 +5,7 @@ namespace bellwild
 @repr(C)
 pub struct World {
     x: f64, y: f64, face: f64, hp: f64, maxhp: f64, stamina: f64, flask: f64
-    stride: f64, moving: f64, roll: f64, rollangle: f64, inv: f64, lock: f64
+    runX: f64, runY: f64, stride: f64, moving: f64, roll: f64, rollangle: f64, inv: f64, lock: f64
     guard: f64, parry: f64, hurt: f64, heal: f64, swing: f64, chain: f64
     combo: f64, hit: f64, swingface: f64, kickx: f64, kicky: f64
     dash: f64, dashCD: f64, flurry: f64, rushCD: f64, rapid: f64, charge: f64
@@ -309,8 +309,18 @@ priv fn player(mut w: World, dt: f64, ax: f64, ay: f64, buttons: u32) {
         if w.roll == 0.0 && w.dash == 0.0 { w.stamina = (w.stamina + dt*24.0).min(100.0) }
     }
     let speed = if w.guard > 0.0 { 75.0 } else if w.lock > 0.0 { 58.0 } else { 164.0 }
-    w.moving = length.min(1.0)
-    w.stride = w.stride + dt * speed * w.moving * 0.121
+    // Carry a few frames of momentum into a stop, but reverse immediately.
+    let reverse = w.runX*dx + w.runY*dy < 0.0
+    let response = if reverse { 43.0 } else if length > 0.1 { 29.0 } else { 32.0 }
+    let blend = (response*dt).min(1.0)
+    w.runX = w.runX+(dx-w.runX)*blend
+    w.runY = w.runY+(dy-w.runY)*blend
+    if w.roll > 0.0 || w.dash > 0.0 || distance(w.runX,w.runY)<0.016 {
+        w.runX = 0.0
+        w.runY = 0.0
+    }
+    w.moving = distance(w.runX,w.runY).min(1.0)
+    w.stride = w.stride + dt * speed * w.moving * 0.111
     if w.roll > 0.0 || w.dash > 0.0 {
         speed = 0.0
         let impulse = if w.dash > 0.0 { 335.0 + w.dash*3470.0 } else { 170.0 + w.roll*890.0 }
@@ -325,8 +335,8 @@ priv fn player(mut w: World, dt: f64, ax: f64, ay: f64, buttons: u32) {
         }
         if p >= 0.36 && p <= 0.65 { sword(mut w) }
     }
-    w.x = w.x + (dx*speed + w.kickx)*dt
-    w.y = w.y + (dy*speed + w.kicky)*dt
+    w.x = w.x + (w.runX*speed + w.kickx)*dt
+    w.y = w.y + (w.runY*speed + w.kicky)*dt
     w.kickx = w.kickx * (1.0 - dt*10.0)
     w.kicky = w.kicky * (1.0 - dt*10.0)
 }
