@@ -33,6 +33,8 @@ function sound(id){
   if(id=='slash'){tone(320,4900,.24,.48,'noise');tone(520*f,135,.15,.1,'triangle')}
   if(id=='hit'){tone(150,42,.26,.47);tone(2500,350,.25,.55,'noise');tone(1390*f,1110,.3,.08,'triangle')}
   if(id=='hurt'){tone(190,35,.38,.4,'triangle');tone(1700,230,.37,.69,'noise')}
+  if(id=='dash'){tone(2900,107,.36,.53,'noise');tone(900,246,.22,.094,'triangle')}
+  if(id=='multi')for(let i=0;i<3;i++)tone(375*(1+i),640*(1+i),.26,.09,'sine',i*.05);
   if(id=='roll')tone(540,109,.4,.46,'noise');
   if(id=='step')tone(610*f,240,.15,.27,'noise');
   if(id=='slam'){tone(127,28,.64,.82);tone(820,95,.55,.92,'noise')}

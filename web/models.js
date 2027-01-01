@@ -84,45 +84,80 @@ function bend(col,r,...points){
   for(let i=1;i<points.length;i++)rod(points[i-1],points[i],r*(1-(i-1)/points.length),r*(1-i/points.length),col,6)
 }
 const iron=0x899dc1,silver=0xd0e9fa,navy=0x23304a,coal=0x170f24,gold=0xe5a63e,trim=0xffdd85,red=0xbe142b,velvet=0x710c26;
+const ease=n=>(n=clamp(n),n*n*(3-2*n));
+function poseHeight(w,t){
+  return abs(sin(w.stride))*w.moving*(w.roll||w.dash?0:1)*2+sin(t*3)*.55-(w.guard||w.hurt?2:0)-(w.dash?3:0)
+}
+// Grip, sword mesh and attack ribbon all use the same local-space joints.
+// Forward is +X. The right elbow stays outside the line of the blade.
+function swordPose(w,t,p){
+  let z=poseHeight(w,t),sign=w.combo===2?-1:1,spin=w.combo===3;
+  let winding=ease(p/.17),release=ease((p-.13)/.52),recover=ease((p-.66)/.34);
+  let reach=winding*(1-recover);
+  let sweep=sign*reach*mix(spin?-2.86:-1.93,spin?3.12:1.92,release);
+  // Turn through the hips and shoulders so a backhand never clips the torso.
+  let angle=sweep*(spin?.34:.59),turn=sweep-angle+(spin?TAU*recover:0);
+  let high=.81+.47*max(0,sin(w.face))+.032*sin(t*3.2);
+  let pitch=mix(w.dash?.44:high,spin?.09:.43-.68*release,reach);
+  let f=[cos(angle)*cos(pitch),sin(angle)*cos(pitch),sin(pitch)];
+  let side=[-sin(angle),cos(angle),0],up=cross(f,side);
+  let hand=[mix(13.5,5.4+10.3*cos(angle),reach),mix(.35,2+10.8*sin(angle),reach),z+mix(22.4,21+4*cos(release*PI),reach)];
+  let shoulder=[1+3*reach*cos(angle),6,22.6+z];
+  let elbow=add(mul(add(shoulder,hand),.5),[0,4.9-3.8*reach,-6.4+4.3*reach]);
+  return {shoulder,elbow,hand,f,side,up,turn,base:add(hand,mul(f,5)),tip:add(hand,mul(f,36))}
+}
 function knight(w,t){
-  let walking=w.moving*(w.roll?0:1),s=sin(w.stride)*walking,stride=abs(s)*2;
-  let z=stride+sin(t*3)*.55+((w.guard||w.hurt)?-2:0);
-  let a=w.swing?clamp((.32-w.swing)/.264):0;
-  let angle=w.swing?(-2.23+4.1*a)*(w.combo==2?-1:1):.18+sin(t*3.5)*.07;
-  if(w.combo==3&&w.swing)angle=-3+a*6.5;
+  let walking=w.moving*(w.roll||w.dash?0:1),s=sin(w.stride)*walking,stride=abs(s)*2;
+  let z=poseHeight(w,t),progress=w.swing?1-w.swing/w.span:0;
+  let lunge=w.dash?1:sin(progress*PI);
+  let blade=swordPose(w,t,progress);
   for(let i of [-1,1]){
-    let knee=[1+i*s*4,i*4,8+stride],foot=[i*s*6,i*4,2.3+max(0,i*cos(w.stride)*walking*4.5)];
+    let lift=max(0,i*cos(w.stride)*walking);
+    let step=i*(s*7.5+lunge*8);
+    let knee=[2+step*.53+lift*3,i*4,8+stride+lift*2],foot=[step,i*4,2.3+lift*5.5];
     rod([0,i*3,16+z],knee,3.2,2.8,navy);
     rod(knee,foot,2.65,2,iron);egg(add(foot,[1,0,0]),3.8,2.6,2.3,0x493345);
     egg(knee,2.8,2.7,2.8,iron)
   }
   // Two layers of cloth, the gold piping follows the lower edge.
-  let tail=walking*10+4, wave=sin(t*8)*2;
+  let tail=walking*10+4+lunge*11, wave=sin(t*8)*2+sin(progress*TAU)*4;
   for(let i=-2;i<2;i++){
-    let p=j=>[-4,3*j,25+z],q=j=>[-8-tail*.5+abs(j),4*j+wave,15+z+walking*4],
-        r=j=>[-7-tail+sin(j*4+t*6)*1.5,4*j+wave*1.5,5+z+walking*10+abs(j*1.6)+sin(t*7+j)];
+    let p=j=>[-4,3*j,25+z],q=j=>[-8-tail*.5+abs(j),4*j+wave,15+z+walking*4+lunge*5],
+        r=j=>[-7-tail+sin(j*4+t*6)*1.5,4*j+wave*1.5,5+z+walking*10+lunge*11+abs(j*1.6)+sin(t*7+j)];
     face(red,p(i),p(i+1),q(i+1),q(i));face(i%2?0xd51626:red,q(i),q(i+1),r(i+1),r(i));
     rod(r(i),r(i+1),.62,.62,gold,4)
   }
   rod([0,0,11+z],[0,0,22+z],6.4,7.1,iron,9,44);
   rod([0,0,13+z],[0,0,16+z],6.7,6.5,0x653729);egg([6,0,15+z],1,2,2,gold);
   for(let i of [-1,1]){
-    let p=[0,i*6,21+z];
-    let hand=i==1?[5+7*cos(angle),6+5*sin(angle),16+z+(w.swing?5:0)]:[w.guard?10:5,-8,17+z];
-    rod(p,hand,3.3,2.5,navy);egg(hand,2.9,2.9,3.1,0x533348);
+    let p=i===1?blade.shoulder:[0,-6,22+z];
+    let hand=i===1?blade.hand:[w.guard?12:5,w.guard?-3:-10,17+z];
+    let elbow=i===1?blade.elbow:[1,-10,15+z];
+    rod(p,elbow,3.2,2.65,navy);egg(elbow,3,3,3,iron);
+    rod(elbow,hand,3.1,2.45,iron,7,52);
+    let cuff=add(hand,mul(sub(elbow,hand),.31));
+    rod(cuff,add(cuff,norm(sub(hand,elbow))),2.96,2.96,gold);
+    egg(hand,3,2.85,3.25,0x41243a);
     egg(p,4.3,4,4.3,iron,8,65);
     rod(add(p,[0,0,-2]),add(p,[0,0,-1]),4.3,4.2,gold)
     if(i==1){
-      let f=[cos(angle),sin(angle),w.swing?.13:walking?-.38:-.26],side=[-sin(angle),cos(angle),0];
-      let base=add(hand,mul(f,5)),end=add(hand,mul(f,31)),tip=add(hand,mul(f,37));
-      rod(add(hand,mul(f,-5)),base,1,1,0x673022);egg(add(hand,mul(f,-5)),1.6,1.6,1.6,gold);
-      rod(add(base,mul(side,-5)),add(base,mul(side,5)),1.12,1.12,gold);
-      let v=norm(cross(f,[sn,cs,.92]));v=[-sin(angle)*.65,cos(angle)*.65,1];
+      let {f,side,up,base,tip}=blade,end=add(hand,mul(f,30));
+      let pommel=add(hand,mul(f,-5.4)),bar=norm(add(mul(side,.72),mul(up,.87)));
+      rod(pommel,base,1.08,1.08,0x522338);egg(pommel,1.83,1.83,1.83,gold);
       for(let j of [-1,1]){
-        let u=add(base,mul(v,j*2)),r=add(end,mul(v,j*1.1));
-        face(j>0?0xf5ffff:0x65aff3,base,u,r,tip,98)
+        let q=add(base,mul(bar,j*5.8));
+        rod(base,q,1.45,.84,gold);egg(q,1.18,1.18,1.18,trim);
+        let u=add(base,mul(bar,j*2.35)),r=add(end,mul(bar,j*1.53));
+        let spine=norm(cross(bar,f)),edge=add(base,mul(spine,1.25));
+        let col=w.charge?0x65ffb1:w.rapid&&w.swing?0xc980ff:0x68bafa;
+        flash+=55;
+        face(j>0?0xf5ffff:col,edge,u,r,tip,98);
+        face(j>0?col:0xf5ffff,add(base,mul(spine,-1.25)),u,r,tip,98);
+        rod(u,r,.42,.27,0xffffff,4,83);flash-=55
       }
-      rod(base,tip,.54,.18,0xffffff,5,90)
+      rod(base,tip,.7,.17,0xf1ffff,5,95);
+      egg(base,1.93,1.93,1.93,trim,6,80);
+      egg(add(base,[1.1,0,.4]),1.19,1.19,1.19,w.charge?0x10eeab:0xd11529)
     }else{
       let h=w.guard?0:-1.17;
       function panel(x,y,z){return add(hand,[x*cos(h)-y*sin(h),x*sin(h)+y*cos(h),z])}
@@ -172,12 +207,13 @@ function bell(base,axis){
   }
 }
 function hermit(w,t){
-  const shell=0xbf321e,hot=0xe84422,russet=0x8a1a1a,joint=0x521725;
+  const shell=0xbb3217,hot=0xf04616,russet=0x811419,joint=0x521725;
   let wind=w.mode==1?1-w.timer/w.duration:w.mode==2?max(0,1-(1-w.timer/w.duration)*3.1):0;
   let dive=w.attack==3,hide=dive&&w.mode==1?clamp((wind-.05)*2.45):dive&&w.mode==2?clamp((w.timer-.28)*4):0;
   if(w.intro>1.2)hide=clamp((w.intro-1.2)*2.2);
   let fall=w.mode==4?clamp(min(w.timer*3.5,(w.duration-w.timer)*4)):0;
   let lift=(w.attack==1||w.attack==2)?wind:0;
+  let snap=w.mode===2&&w.attack<=2?sin(clamp((1-w.timer/w.duration)*1.45)*PI):0;
   let z=40+sin(t*3.2)*2+w.march*.03+lift*8-fall*12;
   let torso=[0,0,z];
   if(hide<.98){
@@ -199,11 +235,12 @@ function hermit(w,t){
       }
       let b=[18,22*i,z-3],raise=(w.attack==2||i==1?lift:0)+fall*.8;
       let elbow=[34,48*i,z+raise*21+sin(t*4+i)*2];
-      let wrist=[59-raise*15,(39+raise*12)*i,z-10+raise*59];
+      let close=w.attack===2||i===1?snap:0;
+      let wrist=[59-raise*15+close*9,(39+raise*12-close*26)*i,z-10+raise*59-close*16];
       if(hide){for(let a of [b,elbow,wrist]){a[0]*=reach;a[1]*=reach;a[2]=mix(z,a[2],reach)}}
       rod(b,elbow,9,8,shell);egg(elbow,9.8,9.6,10,joint);
       rod(elbow,wrist,10,8,hot);egg(wrist,9,9,9,russet);
-      let yawn=5+sin(t*4+i)*2+lift*10;
+      let yawn=5+sin(t*4+i)*2+lift*10-close*5;
       let hand=add(wrist,[12-raise*7,-2*i,raise*9]);
       egg(hand,17,13,12,shell,10,22);
       for(let j of [-1,1]){
@@ -227,7 +264,7 @@ function hermit(w,t){
 }
 function stag(w,t){
   let oak=0x663029,leaf=0x808b32,fire=0xff902e;
-  let lower=w.mode==1||w.mode==2?1:w.mode==4?1.4:0;
+  let lower=w.mode===1?ease((1-w.timer/w.duration)*1.9):w.mode===2?1:w.mode===3?ease((w.timer/w.duration-.54)*2.2):w.mode===4?1.4:0;
   let z=53+sin(t*4)*2-lower*6;
   egg([0,0,z],47,22,26,oak,12);
   for(let i of [-1,1]){
@@ -288,12 +325,110 @@ function moth(w,t){
   for(let j=0;j<6;j++)egg([-j*7,0,z+12],4,5,4,0xfdc36f)
 }
 function rig(w,t,player){
-  let angle=player?w.face:w.bf;cs=cos(angle);sn=sin(angle);
-  let rot=player?(w.hp<=0?-1.46:w.roll?-TAU*(1-w.roll/.27):-.13*w.moving):0;
+  let angle=player?w.face:w.bf;
+  if(player&&w.swing)angle+=swordPose(w,t,1-w.swing/w.span).turn;
+  cs=cos(angle);sn=sin(angle);
+  let rot=player?(w.hp<=0?-1.46:w.roll?-TAU*(1-w.roll/.27):w.dash?-.32:-.12*w.moving):0;
   tilt=cos(rot);lean=sin(rot);pivot=player?17:37;
   baseZ=player?(w.roll?sin(PI*w.roll/.27)*7:w.hp<=0?-10:0):0;
   flash=player?(w.hurt>.26?106:0):clamp((w.bhurt-.035)/.10)*147;
   rgba.fill(0);silhouette.fill(0);depth.fill(-2000);
-  if(player)knight(w,t);else [hermit,stag,moth][w.boss-1](w,t);
+  if(player)knight(w,t);else [hermit,stag,moth,serpent,phoenix][w.boss-1](w,t);
   ink.putImageData(pixels,0,0);shade.putImageData(mask,0,0);
+}
+
+// Coiled tail and raised neck use a single articulated spine.
+function serpent(w,t){
+  const jade=0x138777,belly=0x9ed970,dark=0x134757,fin=0x25c5a1,eye=0xff7720;
+  let charge=w.mode===1?1-w.timer/w.duration:w.mode===2?clamp(1-(1-w.timer/w.duration)*3):0;
+  let p=w.mode===2?1-w.timer/w.duration:0;
+  let sweep=w.attack===10&&w.mode===2?TAU*p:0;
+  let low=w.mode===4?1:0,beat=sin(t*4),strike=w.attack===8&&w.mode===2?sin(p*PI):0;
+  let head=[25+sin(t*2)*5-charge*22+strike*42+low*17,9*sin(t*2.3),84+beat*4+charge*15-low*57-strike*51];
+  let prev;
+  for(let i=0;i<=29;i++){
+    let k=i/29,r=1+15*sqrt(k),a=(1-k)*TAU*1.48+PI*.08+sweep*(1-k);
+    let dist=85-63*k+6*sin(t*3+a)+22*sin(sweep*.5);
+    let pt=[-12+cos(a)*dist,sin(a)*dist,3+r+17*k*k+sin(t*3+i*.78)*3];
+    if(prev){
+      rod(prev,pt,max(.2,r-1.3),r,i%4?jade:dark,8,39);
+      if(i%4===0)rod(prev,add(prev,mul(sub(pt,prev),.18)),r+.7,r+.7,gold,8,70);
+      let crown=add(pt,[0,0,r*.84]);
+      rod(crown,add(crown,[-6*cos(a),-6*sin(a),5+r*.52]),r*.29,.1,i%3?fin:trim,5)
+    }prev=pt
+  }
+  let root=prev;
+  for(let j=1;j<=9;j++){
+    let u=j/9,pt=add(mul(root,1-u),mul(head,u));pt[0]-=18*sin(u*PI);pt[1]+=8*sin(t*2+u*4)*sin(u*PI);
+    rod(prev,pt,15-j*.45,15.4-j*.45,j%3?jade:fin,9,37);
+    rod(add(prev,[10,0,0]),add(pt,[10,0,0]),6,6,belly,7,28);prev=pt
+  }
+  let local=(x,y,z)=>add(head,[x,y,z]);
+  for(let i of [-1,1]){
+    let l=(x,y,z)=>local(x,y*i,z),open=(1+charge*.25)*(1-low*.43);
+    let outline=[[2,5,9],[-6,24,11],[-11,35,3],[-13,39,-12],[-13,31,-27],[-14,12,-48],[-10,4,-41]];
+    let hub=l(-3,16,-15);
+    for(let j=1;j<outline.length;j++){
+      let pt=([x,y,z])=>l(x,y*open,z*(1-low*.46));
+      let a=pt(outline[j-1]),b=pt(outline[j]);face(j%2?dark:jade,a,b,hub);
+      rod(a,b,2.1,2.1,trim);rod(a,hub,1.2,1,fin)
+    }
+    egg(l(-5,23*open,-10),4,8,9,gold);egg(l(-2,23*open,-10),3,5,6,navy);
+    bend(gold,4,l(-2,8,6),l(-15,14,19),l(-22,17,31));
+    egg(l(12,11,4),5,5,5,coal);egg(l(14,14,5),3,3,3.2,eye,8,93);
+    rod(l(4,13,11),l(19,9,6),4,2,fin);
+    rod(l(24,8,-5),l(21,7,-13-charge*8),2.9,.15,0xfff5cd);
+  }
+  egg(head,20,16,13,jade,12,49);egg(local(16,0,-1),14,13,7,fin,10);
+  egg(local(14,0,-9-charge*8),14,11,4,belly,10);
+  egg(local(5,0,12),7,5,3,gold);
+  for(let i of [-1,1])bend(red,1.3,local(19,0,-8),local(34,0,-11),local(41+beat*4,5*i,-12));
+}
+
+function phoenix(w,t){
+  const wine=0x701333,fire=0xed4319,orange=0xff8e1b,hot=0xffd55d,deep=0x391636;
+  let charge=w.mode===1?1-w.timer/w.duration:0;
+  let beat=sin(t*(w.mode===2?10:5)),low=w.mode===4;
+  let z=low?20:47+beat*5+charge*11,spread=low?-.09:.35+.48*beat+charge*.46;
+  // Long flame-shaped tail feathers stream behind the body.
+  for(let j=-3;j<=3;j++){
+    let p=[-18,j*3,z-3],q=[-62+abs(j)*5,j*10+6*sin(t*4),z-16+sin(t*5+j*.6)*6];
+    let tip=[-118+abs(j)*17,j*15+15*sin(t*4-1),z-10+sin(t*5+j*.6-1)*18];
+    let u=add(q,[0,-8,1]),v=add(q,[0,8,1]);
+    face(j%2?wine:fire,p,u,tip,v,40);rod(q,tip,3.6,.2,j%2?orange:hot);
+  }
+  for(let i of [-1,1]){
+    let pt=(f,l,h)=>[f,i*l*cos(spread),z+l*sin(spread)+h];
+    let shoulder=pt(13,10,5),elbow=pt(17,42,14),wrist=pt(37,71,7);
+    rod(shoulder,elbow,14,11,wine);rod(elbow,wrist,12,6,fire);
+    for(let j=0;j<13;j++){
+      let f=10+2.3*j,l=16+j*4.7;
+      let root=pt(f,l,7+sin(j*.28)*6),tip=pt(f-62+max(0,j-7)*10,l+19+j*2.55,-12+sin(j*.54+t*5)*5);
+      let v=sub(tip,root),mid=add(root,mul(v,.57)),side=mul(norm(cross(v,[0,-i*sin(spread),cos(spread)])),7.6);
+      let a=add(mid,side),b=sub(mid,side);
+      face(j%2?fire:wine,root,a,tip,b,37);
+      face(j%2?orange:fire,a,add(mid,[1,0,3]),b,tip,28);
+      rod(root,tip,1.7,.2,j%3?orange:hot);
+      rod(add(mid,[0,0,2]),tip,2.2,.1,hot)
+    }
+    for(let j=0;j<8;j++){
+      let p=pt(16+j*3,15+j*7.9,13+sin(j*.5)*5);
+      rod(p,add(p,[-26,8*i,-6]),7,0,j%2?orange:fire)
+    }
+    let heel=[-9,12*i,z-19],paw=[8,14*i,z-28];
+    rod([0,9*i,z],heel,6,4,wine);rod(heel,paw,4,3,gold);
+    for(let j=-1;j<=1;j++)bend(trim,2.4,paw,add(paw,[8,j*5,-2]),add(paw,[11,j*6,-8]))
+  }
+  egg([0,0,z],36,20,21,wine,12,26);egg([15,0,z+6],24,19,22,fire,10);
+  for(let j=-3;j<=3;j++)rod([24,j*4,z+14],[33,j*6,z-20+abs(j)*3],6,0,j%2?orange:hot);
+  let head=[33,0,z+23+beat*3];
+  egg(head,17,14,15,orange,10);
+  for(let j=-2;j<=2;j++){
+    let a=add(head,[0,j*5,7]);rod(a,add(a,[-28+abs(j)*5,j*5,23-abs(j)*4+beat*4]),6,.2,j%2?fire:hot)
+  }
+  for(let i of [-1,1]){
+    egg(add(head,[9,10*i,2]),6,4,5,deep);egg(add(head,[11,12*i,2]),3,2,3,0xfffc8d,7,110);
+    rod(add(head,[-1,14*i,9]),add(head,[16,8*i,5]),4,1,hot)
+  }
+  bend(trim,8,add(head,[10,0,0]),add(head,[24,0,-3]),add(head,[24,0,-13]))
 }

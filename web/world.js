@@ -1,15 +1,27 @@
 // Ground coordinates in pixels before the orthographic projection.
-const S=.62, C=Math.sqrt(1-S*S), TAU=Math.PI*2, PI=Math.PI;
+const S=.575, C=Math.sqrt(1-S*S), TAU=Math.PI*2, PI=Math.PI;
 const {sin,cos,hypot,abs,floor,round,min,max,sqrt,atan2}=Math;
 const clamp=(n,a=0,b=1)=>min(b,max(a,n)), mix=(a,b,f)=>a+(b-a)*f;
 function rng(seed){return ()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)}
-const camps=[[-670,304],[263,339],[-190,-489]];
-const arenas=[[-410,310],[520,290],[65,-522]];
-const relics=[[-760,-190],[36,731],[718,-258]];
+const camps=[[-670,304],[263,339],[-190,-489],[-852,-557],[840,-640]];
+const arenas=[[-410,310],[520,290],[65,-522],[-1080,-420],[1070,-490]];
+const relics=[[-760,-190],[36,731],[718,-258],[-1150,535],[1100,594]];
 const sites=[...arenas,...camps,...relics];
-const names=['THE BELL HERMIT','THE BRIAR KING','THE MOONWEAVER'];
-const areas=['Sunbell Hollow','Amberwood','Moonfen'];
+const names=['THE BELL HERMIT','THE BRIAR KING','THE MOONWEAVER','THE JADE COIL','THE ASHWING'];
+const areas=['Sunbell Hollow','Amberwood','Moonfen','Orchid Marsh','Cinder Rise'];
+const rx=1630,ry=1330;
+function biome(x,y){
+  if(x < -689 && y < 110-.28*(x+689))return 3;
+  if(x > 739 && y < 60+.32*(x-739))return 4;
+  return y<-210+x*.085?2:x+0.41*y>270?1:0
+}
 const roads=[
+ [[-754,-194],[-850,-252,-978,-280,-1080,-420],[-1283,-643,-1431,64,-1090,390]],
+ [[-1080,-420],[-921,-437,-952,-634,-710,-570],[-590,-529,-340,-811,66,-519]],
+ [[-1090,390],[-1222,563,-1129,707,-866,635],[-628,562,-430,926,40,732]],
+ [[729,-251],[862,-340,861,-470,1070,-490],[1256,-508,1354,254,848,387]],
+ [[1070,-490],[934,-714,821,-683,734,-601],[527,-405,372,-928,66,-519]],
+ [[848,387],[1058,469,1193,538,1100,594],[761,911,333,884,40,732]],
  [[-1090,390],[-802,180,-803,454,-579,369],[-425,322,-384,224,-234,157],[-115,98,-32,32,54,69],[160,117,186,415,381,351],[531,301,709,170,848,387]],
  [[55,69],[-4,-90,-276,-149,-220,-381],[-196,-482,-43,-410,66,-519],[210,-650,221,-815,137,-1023]],
  [[-221,-344],[-448,-95,-494,-315,-754,-194]],
@@ -45,7 +57,7 @@ function glow(c,x,y,r,color,alpha=1,squash=1) {
   let g=c.createRadialGradient(0,0,0,0,0,r);g.addColorStop(0,color);g.addColorStop(1,color+'00');
   c.fillStyle=g;c.fillRect(-r,-r,r*2,r*2);c.restore()
 }
-const tw=1490, th=930;
+const tw=2070, th=1100;
 function makeGround(){
   const tile=surface(tw*2,th*2),g=tile.getContext('2d',{willReadFrequently:true}),rand=rng(21291);
   g.translate(tw,th);g.save();g.scale(1,S);g.strokeStyle='white';g.lineCap='round';
@@ -59,11 +71,13 @@ function makeGround(){
     return mix(mix(vals[i+a],vals[i+b],dx),mix(vals[j+a],vals[j+b],dx),dy)
   }
   const grad=[
-   [[5,25,46],[9,54,65],[16,83,69],[26,117,71],[56,148,65],[113,179,62],[193,210,87]],
+   [[3,19,43],[4,46,66],[9,79,66],[22,118,61],[57,159,56],[119,190,60],[203,222,79]],
    [[23,24,49],[56,41,63],[97,56,65],[149,73,51],[182,102,39],[214,145,58],[249,201,91]],
    [[10,16,47],[19,35,77],[27,60,104],[28,94,121],[26,130,142],[67,167,159],[140,214,185]],
    [[13,35,61],[28,55,71],[50,76,77],[109,102,71],[181,142,76],[234,183,90],[255,218,130]],
-   [[5,24,51],[13,46,86],[18,68,116],[38,97,144],[59,137,177],[76,160,185],[130,199,209]]
+   [[5,24,51],[13,46,86],[18,68,116],[38,97,144],[59,137,177],[76,160,185],[130,199,209]],
+   [[7,17,42],[20,33,63],[32,57,80],[41,92,87],[47,126,93],[80,163,92],[159,231,129]],
+   [[19,14,39],[38,26,58],[68,46,75],[96,57,83],[135,68,69],[171,77,40],[248,127,58]]
   ];
   let ramp=grad.map(g=>Array.from({length:256},(_,i)=>{let v=i/256*6,a=floor(v);return g[a].map((p,j)=>round(mix(p,g[a+1][j],v-a)))}));
   let index=0;
@@ -72,15 +86,19 @@ function makeGround(){
     for(let x=-tw;x<tw;x++,index+=4){
       let n=noise(x*.011,z*.016),q=noise(x*.041,z*.065),b=noise(floor(x/3)*.42,floor(z/2)*.53),u=rand();
       let shadow=noise((x+1.62*z)*.009+50,z*.009)*.6+noise(x*.005,z*.009)*.4;
-      let border=x*x/1232100+y*y/1040400;
+      let border=x*x/(rx*rx)+y*y/(ry*ry);
       let wood=clamp((x+0.41*y-120)/310+n-.5),moon=clamp((-y-90+x*.085)/275+n-.52);
       let a=(x+410)**2+(y-310)**2,b2=(x-520)**2+(y-290)**2,k=(x-65)**2+(y+522)**2;
-      let court=min(a,b2,k);
+      let court=min(a,b2,k,(x+1080)**2+(y+420)**2,(x-1070)**2+(y+490)**2);
+      let marsh=clamp(min(-689-x,110-.28*(x+689)-y)/215+n-.25);
+      let ash=clamp(min(x-739,60+.32*(x-739)-y)/215+n-.25);
       let clearing=clamp((51500-court)/13800+(q-.5)*.7);
       let light=clamp((n*.45+shadow*.55-.49)*2.32+.49+(q-.5)*.39+(b-.5)*.14);
-      light=light*(1-clearing*.44)+clearing*.205;
-      let camp=clamp(1-min((x+670)**2+(y-304)**2,(x-263)**2+(y-339)**2,(x+190)**2+(y+489)**2)/9250);
-      light=clamp(light+camp*.39);
+      light=light*(1-clearing*.28)+clearing*.142;
+      let branches=noise((x+1.74*z)*.016,z*.012)*.62+noise(x*.033,z*.045)*.38;
+      light=clamp(light+.06-.22*clamp((branches-.59)*6)+.04*clamp((q-.55)*5));
+      let camp=clamp(1-min((x+670)**2+(y-304)**2,(x-263)**2+(y-339)**2,(x+190)**2+(y+489)**2,(x+852)**2+(y+557)**2,(x-840)**2+(y+640)**2)/9250);
+      light=clamp(light+camp*.48);
       let pathval=data[index+3]/255;
       let pathMix=clamp((pathval+(b-.5)*.29+(q-.5)*.35-.41)*6.3);
       let roadLight=clamp(light+.05+(q-.5)*.23+(b-.5)*.23+(u-.5)*.1);
@@ -92,7 +110,10 @@ function makeGround(){
       let p=ramp[0][tone],w=ramp[1][tone],m=ramp[2][tone],r=ramp[water?4:3][clamp(floor((roadLight+gravel)*255),0,255)];
       if(lake)pathMix=1;
       for(let c=0;c<3;c++){
-        let value=mix(mix(mix(p[c],w[c],wood),m[c],moon),r[c],pathMix);
+        let land=mix(mix(p[c],w[c],wood),m[c],moon);
+        if(marsh)land=mix(land,ramp[5][tone][c],marsh);
+        if(ash)land=mix(land,ramp[6][tone][c],ash);
+        let value=mix(land,r[c],pathMix);
         if(water&&(noise(x*.029,z*.63)>.83||border<1.045&&lake))value+=42;
         data[index+c]=value
       }
@@ -102,8 +123,8 @@ function makeGround(){
   g.putImageData(im,0,0);
   const rgb=(i,f=1,t=0)=>'rgb('+[0,1,2].map(k=>floor(data[i+k]*f+t)).join(',')+')';
   const sample=(x,z)=>4*((round(z)+th)*tw*2+round(x)+tw);
-  for(let i=0;i<15000;i++){
-    let x=rand()*2450-1225,z=rand()*1500-750;
+  for(let i=0;i<31500;i++){
+    let x=rand()*3360-1680,z=rand()*1600-800;
     let id=sample(x,z),blue=data[id+2],v=rand();
     if(data[id]>data[id+1]&&data[id]>135&&blue<115&&v<.7){
       oval(g,'#301c2655',x-1,z+1,1.6+rand()*3,1.1);
@@ -118,12 +139,12 @@ function makeGround(){
         if(rand()<.17)continue;
         let a=(j+rand()*.22)*TAU/count,d=99+ring*38+rand()*14;
         let x=cx+cos(a)*d,z=(cy+sin(a)*d)*S;
-        let id=sample(x,z),size=20+rand()*13;
+        let id=sample(x,z),size=17+rand()*16;
         g.save();g.translate(x,z);g.scale(1,S);g.rotate(a+rand()*.43);
         let h=size*.5,w=h*(.83+rand()*.4),t=rand()*6;
         let pts=[-w+t,-h,w-2,-h,w,-h+3,w,h-3,w-t,h,-w+1,h,-w,-h+t];
         g.save();g.translate(1.8*sin(a)-cos(a),1.8*cos(a)+sin(a));poly(g,'#051533b0',...pts);g.restore();
-        let f=.43+rand()*.25;
+        let f=.34+rand()*.37;
         let c=[0,1,2].map(k=>floor(data[id+k]*f+[39,46,41][k]));
         poly(g,'rgb('+c.join(',')+')',...pts);
         line(g,'#d9eea82e',1,-w+t,-h+1,w-2,-h+1,w-1,-h+4);
@@ -134,32 +155,31 @@ function makeGround(){
     }
   });
   // Paint blades in clusters with colours sampled from the earth underneath.
-  for(let i=0;i<134000;i++){
-    let x=floor(rand()*2330-1165),z=floor(rand()*1380-690),y=z/S,id=sample(x,z);
+  for(let i=0;i<265000;i++){
+    let x=floor(rand()*3320-1660),z=floor(rand()*1600-800),y=z/S,id=sample(x,z);
     let dens=noise(x*.019,z*.029);
-    if(x*x/1232100+y*y/1040400>1.024 || arenas.some(([a,b])=>(x-a)**2+(y-b)**2<42000+dens*4100))continue;
+    if(x*x/(rx*rx)+y*y/(ry*ry)>1.024 || arenas.some(([a,b])=>(x-a)**2+(y-b)**2<42000+dens*4100))continue;
     if(data[id]>data[id+1]&&x+y*.41<160||data[id+2]>data[id+1]*1.32)continue;
     let v=data[id+1],l=.38+dens*1.3;
-    let ink=rgb(id,.82+rand()*.51,rand()*9-6), flowers=rand()<.118&&noise(x*.012,z*.027)>.31;
+    let ink=rgb(id,.82+rand()*.51,rand()*9-6), flowers=rand()<.255&&noise(x*.012,z*.027)>.31;
     for(let j=0;j<8;j++){
       let xx=floor(x+rand()*17),zz=floor(z+rand()*6),h=1+rand()**2*6*l;
       poly(g,ink,xx-1,zz,xx+(.3+rand()*2.5)*l,zz-h,xx+1,zz);
       if(flowers&&rand()<.44){
         let r=rand(),col=r<.45?'#ffffc8':r<.62?'#fff35e':r<.8?'#a6eaff':'#ffae6a';
-        g.fillStyle=col;g.globalAlpha=.46+v*.0028;g.fillRect(xx+1,round(zz-h),rand()<.5?1:2,rand()<.53?1:2);g.globalAlpha=1
+        g.fillStyle=col;g.globalAlpha=.54+v*.0028;g.fillRect(xx+1,round(zz-h),rand()<.5?1:2,rand()<.53?1:2);g.globalAlpha=1
       }
     }
   }
-  function biome(x,y){return y<-210+x*.085?2:x+0.41*y>270?1:0}
-  function clear(x,y,r=0){return !sites.some(([cx,cy],n)=>hypot(cx-x,cy-y)<(n<3?233:57)+r)}
-  for(let i=0;i<1350;i++){
-    let x=rand()*2290-1145,y=rand()*2120-1060;if(!clear(x,y))continue;
-    let d=x*x/1232100+y*y/1040400;
+  function clear(x,y,r=0){return !sites.some(([cx,cy],n)=>hypot(cx-x,cy-y)<(n<5?233:57)+r)}
+  for(let i=0;i<2620;i++){
+    let x=rand()*3300-1650,y=rand()*2680-1340;if(!clear(x,y))continue;
+    let d=x*x/(rx*rx)+y*y/(ry*ry);
     if(d>1.04)continue;
     let v=biome(x,y),n=noise(x*.009+56,y*.009),q=rand(),id=sample(x,y*S);
     if(data[id]>data[id+1]&&v===0) continue;
     if(camps.some(([a,b])=>hypot(x-a,y-b)<100)||arenas.some(([a,b])=>hypot(x-a,y-b)<251))continue;
-    if(n>.63&&q<.41&&clear(x,y,65)&&!sites.some(([a,b],j)=>y>b&&y-b<(j<3?505:280)&&abs(x-a)<(j<3?322:123)))place('tree',x,y,v*3+floor(rand()*3),10,.63+rand()*.63);
+    if(n>.63&&q<.41&&clear(x,y,65)&&!sites.some(([a,b],j)=>y>b&&y-b<(j<5?505:280)&&abs(x-a)<(j<5?322:123)))place('tree',x,y,v*3+floor(rand()*3),10,.63+rand()*.63);
     else if(q>.86)place('stone',x,y,floor(rand()*3),7,.48+rand()*.97);
     else if(n>.35)place('bush',x,y,v*3+floor(rand()*3),0,.48+rand()*.84)
   }
@@ -170,7 +190,7 @@ function makeGround(){
     for(let i=0;i<16;i++){
       let a=TAU*i/16+.055;
       if([0,7,8,9,14,15].includes(i))continue;
-      let d=220+rand()*6;place(v===1&&i%2===0?'standard':v===2&&i%2===1?'crystal':'pillar',x+d*cos(a),y+d*sin(a),v,9,.72+rand()*.45)
+      let d=220+rand()*6;place(v===1&&i%2===0?'standard':v===2&&i%2===1?'crystal':v>2&&i%2?'beacon':'pillar',x+d*cos(a),y+d*sin(a),v,9,.72+rand()*.45)
     }
     for(let i of [8.6,9.5,14.5,15.25]) {
       let a=TAU*i/16;let d=232;
@@ -185,18 +205,18 @@ function makeGround(){
     place('barrel',u+73,t-19,0,8);
     place('rack',u-41,t-51,0,9);
     place('shrine',...relics[v],v,12);
-    g.globalCompositeOperation='screen';glow(g,u,t*S,101,'#ffb12a',.64,.73);g.globalCompositeOperation='source-over'
+    g.globalCompositeOperation='screen';glow(g,u,t*S,105,'#ffc627',.7,.69);g.globalCompositeOperation='source-over'
   });
   for(let [x,y] of [[40,47],[356,404],[-195,-349],[-749,361],[659,-54],[184,-600]])place('sign',x,y,0,4);
-  for(let i=0;i<62;i++){
-    let x=rand()*1850-925,y=rand()*1610-805;
-    if(clear(x,y,44)&&hypot(x/1100,y/1000)<.97)place('ruin',x,y,biome(x,y),10,.65+rand()*.65)
+  for(let i=0;i<118;i++){
+    let x=rand()*3100-1550,y=rand()*2490-1245;
+    if(clear(x,y,44)&&hypot(x/rx,y/ry)<.97)place('ruin',x,y,biome(x,y),10,.65+rand()*.65)
   }
-  for(let i=0;i<147;i++){
-    let x=rand()*1860-930,y=rand()*1640-820;
-    if(hypot(x/1110,y/1020)<.95&&clear(x,y))place(y<-210?'crystal':'caps',x,y,biome(x,y),0,.23+rand()*.46)
+  for(let i=0;i<275;i++){
+    let x=rand()*3200-1600,y=rand()*2500-1250;
+    if(hypot(x/rx,y/ry)<.95&&clear(x,y))place(biome(x,y)>2?'beacon':y<-210?'crystal':'caps',x,y,biome(x,y),0,.23+rand()*.46)
   }
-  for(let [x,y] of [[-212,-292],[40,90],[124,490],[712,73],[-743,-281],[-64,-608]]){
+  for(let [x,y] of [[-212,-292],[40,90],[124,490],[712,73],[-743,-281],[-64,-608],[-978,-207],[-1142,332],[949,-260],[1050,485]]){
     place('gate',x,y,biome(x,y));
     walls.push(x-42,y,11,x+42,y,11)
   }
@@ -207,8 +227,8 @@ function makeGround(){
   objects.sort((a,b)=>a.y-b.y);
   for(let o of objects){
     let {type,x,y,scale:f}=o;
-    if(type=='standard'||type=='crystal'||type=='tree'||type=='pillar'||type=='ruin'||type=='stake'||type=='sign'){
-      let l=({tree:133,standard:82,crystal:47,stake:34,sign:31,ruin:37,pillar:67})[type]*f;
+    if(type=='beacon'||type=='standard'||type=='crystal'||type=='tree'||type=='pillar'||type=='ruin'||type=='stake'||type=='sign'){
+      let l=({beacon:76,tree:140,standard:82,crystal:47,stake:34,sign:31,ruin:37,pillar:67})[type]*f;
       let r=(type=='stake'?2:10)*f,z=y*S;
       poly(g,'#031935ae',x-r,z-5*f,x-l-r,z+l*.48-6*f,x-l+r,z+l*.48+6*f,x+r,z+4*f);
       if(type=='tree') {
@@ -237,7 +257,9 @@ function scenery(type,v){
   }
   if(type=='bush'||tree){
     let zone=floor(v/3);
-    let colors=[['#031b2b','#072d38','#07443d','#0e5e40','#247741','#4e9344','#84af46','#b3d652'],['#231a36','#462138','#752942','#983741','#b94b32','#e17429','#ffac35','#ffd467'],['#071732','#0c2440','#10395c','#13536b','#17798d','#239894','#42c1aa','#8aeaca']][zone];
+    let colors=[['#031b2b','#072d38','#07443d','#0e5e40','#247741','#4e9344','#84af46','#b3d652'],['#231a36','#462138','#752942','#983741','#b94b32','#e17429','#ffac35','#ffd467'],['#071732','#0c2440','#10395c','#13536b','#17798d','#239894','#42c1aa','#8aeaca'],
+      ['#11132c','#261c3c','#432350','#5f295e','#9c4682','#cd629d','#f897cd','#ffc0de'],
+      ['#1d122d','#3b1632','#601934','#932038','#c52928','#ed541c','#ff9425','#ffce57']][zone];
     if(tree){
       for(let i=-1;i<=1;i++){
         let b=i*27;
@@ -281,7 +303,7 @@ function scenery(type,v){
       line(c,'#8c9fb2',2,52*cos(a),-63-40*sin(a),52*cos(b),-63-40*sin(b));
       for(let j=0;j<9;j++){
         let x=51*cos(a)+rand()*7-4,y=-67-38*sin(a)+rand()*5;
-        poly(c,['#49854a','#c17632','#3e9095'][v],x-6,y+4,x+5,y-6,x+4,y+3,x,y+rand()*17)
+        poly(c,['#49854a','#c17632','#3e9095','#ac5f97','#cc482a'][v],x-6,y+4,x+5,y-6,x+4,y+3,x,y+rand()*17)
       }
     }
     poly(c,gold,0,-102,4,-95,0,-86,-4,-95);
@@ -289,6 +311,20 @@ function scenery(type,v){
       c.fillStyle='#772137';c.fillRect(j*42-6,-66,12,27);
       poly(c,gold,j*42,-59,j*42+3,-54,j*42,-49,j*42-3,-54)
     }
+  }else if(type=='beacon'){
+    let jade=v===3,a=jade?'#08c8a5':'#f5410b',b=jade?'#dcff93':'#ffd653';
+    stone(0,0,12,1.6);
+    poly(c,rock,-9,-5,-5,-47,5,-47,9,-5);
+    poly(c,blue,-3,-4,-1,-47,5,-47,9,-5);
+    for(let y of [-38,-16])line(c,gold,2,-8,y,8,y);
+    poly(c,dark,-10,-41,-19,-57,19,-57,10,-41);
+    line(c,gold,2,-20,-56,20,-56);
+    for(let j=-2;j<=2;j++){
+      let x=j*6;
+      poly(c,a,x-6,-57,x+3,-90+abs(j)*9,x+6,-57);
+      poly(c,b,x-4,-57,x+1,-76+abs(j)*6,x+4,-57)
+    }
+    glow(c,0,-64,43,a,.86);glow(c,0,-64,18,b);
   }else if(type=='standard'){
     stone(0,0,9,1.5);line(c,wood,3,0,0,0,-75);line(c,gold,2,-14,-66,14,-66);
     poly(c,'#982333',-11,-65,11,-65,11,-23,0,-15,-11,-23);
@@ -317,7 +353,7 @@ function scenery(type,v){
     poly(c,'#293968',-10,-4,-6,-h-3,8,-h+2,10,-3,-3,2);
     poly(c,'#465c8b',-6,-h+4,8,-h+1,10,-2,-4,1);
     poly(c,'#8491a1',8,-h,12,-h-6,12,-7,10,-2);
-    poly(c,['#78a74b','#df9436','#3fa79a'][v],-9,-h,1,-h-7,13,-h-6,8,-h+2,-7,-h+4);
+    poly(c,['#78a74b','#df9436','#3fa79a','#d78cb9','#ee6325'][v],-9,-h,1,-h-7,13,-h-6,8,-h+2,-7,-h+4);
     for(let i=0;i<22;i++){
       let x=rand()*18-8,y=-h+3-(x+8)*.18;poly(c,'#436d42',x,y,x+2,y-1,x+.4,y+rand()*5)
     }

@@ -18,9 +18,23 @@ def start(browser, touch=False):
     return page
 
 
+def button(page, name):
+    page.wait_for_function("name => controls.some(o=>o.id===name)", arg=name)
+    return page.evaluate("""name=>{
+        const b=controls.find(o=>o.id===name), rect=screenCanvas.getBoundingClientRect();
+        return [rect.x+b.x*scale,rect.y+b.y*scale]
+    }""", name)
+
+
 with sync_playwright() as runner:
     browser = runner.chromium.launch(executable_path=shutil.which('chromium'))
     page = start(browser)
+    # In the ready stance, the hand and tip are centred ahead of the visor.
+    assert page.evaluate('''() => Array.from({length:8},(_,i) => {
+        const {hand,tip,shoulder}=swordPose({...w,face:Math.PI*i/4},0,0)
+        return hand[0]>10 && shoulder[1]>5 && Math.abs(hand[1])<1 &&
+               Math.abs(tip[1])<1 && tip[0]>hand[0] && tip[2]>36
+    }).every(Boolean)''')
     page.keyboard.down('d')
     page.wait_for_function('w.x > -515')
     page.keyboard.up('d')
@@ -29,6 +43,10 @@ with sync_playwright() as runner:
     page.keyboard.up('j')
     page.keyboard.press('m')
     page.wait_for_function("scene==='map' && controls.some(i=>i.id==='back')")
+    page.mouse.click(*button(page, 'powers'))
+    page.wait_for_function("scene==='powers'")
+    page.keyboard.press('Escape')
+    page.wait_for_function("scene==='map'")
     now = page.evaluate('w.clock')
     page.wait_for_timeout(90)
     assert page.evaluate('w.clock') == now
@@ -44,17 +62,44 @@ with sync_playwright() as runner:
     page.wait_for_function("!!localStorage.getItem(saveKey)")
     page.reload()
     page.wait_for_function("w.hp===100 && w.boss===0")
+    page.keyboard.press('f')
+    page.wait_for_function('w.flurry>0')
+    page.keyboard.press('Shift')
+    page.wait_for_function('w.dashCD>0 && !w.roll && !w.flurry && !w.swing')
+    page.wait_for_function('w.lock===0')
+    page.keyboard.press('Space')
+    page.wait_for_function('w.roll>0')
+    page.wait_for_function('w.lock===0')
     page.mouse.click(330, 310)
-    page.wait_for_function('w.combo>0')
+    page.wait_for_function('w.swing>0 && !w.rapid')
     page.keyboard.press('v')
     assert page.evaluate('muted')
+    # A completed save from the three-boss edition still has two encounters.
+    page.evaluate("localStorage.setItem(saveKey,JSON.stringify({camp:3,wins:7,relics:7}))")
+    page.reload()
+    page.wait_for_function('w.wins===7 && w.maxhp===145 && w.camp===3 && !w.end')
+    page.evaluate('''() => {
+       for (let i of [3,4]){
+         begin({wins:7,relics:7,camp:i+1});
+         worldMem[0]=arenas[i][0]-130;worldMem[1]=arenas[i][1]+34;
+         for(let j=0;j<840;j++){tick(1/120);if(j%24===0){camera(1);draw()}}
+         if(w.boss!==i+1 || !w.turn)throw Error('missing encounter')
+       }
+    }''')
     page.close()
     phone = start(browser, True)
-    phone.touchscreen.tap(792, 331)
-    phone.wait_for_function('w.combo>0')
+    phone.touchscreen.tap(*button(phone, 'multi'))
+    phone.wait_for_function('w.rushCD>0 && w.flurry>0')
+    phone.touchscreen.tap(*button(phone, 'dash'))
+    phone.wait_for_function('w.dashCD>0 && !w.roll && !w.flurry')
+    phone.wait_for_function('w.lock===0')
+    phone.touchscreen.tap(*button(phone, 'attack'))
+    phone.wait_for_function('w.swing>0 && !w.rapid')
     phone.set_viewport_size({'width': 390, 'height': 844})
     phone.wait_for_function('H>W')
-    phone.touchscreen.tap(372, 20)
+    phone.touchscreen.tap(*button(phone, 'roll'))
+    phone.wait_for_function('w.roll>0')
+    phone.touchscreen.tap(*button(phone, 'pause'))
     phone.wait_for_function("scene==='pause'")
     phone.close()
     browser.close()
