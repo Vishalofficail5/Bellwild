@@ -48,6 +48,9 @@ fields = re.findall(r"(\w+): f64", src)
 binary = base64.b64encode((out / "game.wasm").read_bytes()).decode()
 atlas = asset.read_text() if asset.exists() and "--live" not in sys.argv else "null"
 code = f"const fields={fields}, binary='{binary}', baked={atlas};\n"
+for key, filename in [("bossMusic", "bell-hermit.mp3"), ("swordImpact", "sword-hit.wav")]:
+    encoded = base64.b64encode((base / "web/audio" / filename).read_bytes()).decode()
+    code += f"const {key}='{encoded}';\n"
 code += world + "\n"
 for name in ["models", "audio", "ui", "game"]:
     code += (base / ("web/" + name + ".js")).read_text() + "\n"

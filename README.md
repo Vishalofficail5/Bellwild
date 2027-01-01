@@ -1,74 +1,97 @@
 # Bellwild · The Five Wardens
 
-`bellwild-five-wardens`
+[Play Bellwild in your browser](https://bellwild-five-wardens.vercel.app/)
 
-[ब्राउज़र में खेलें](https://bellwild-five-wardens.vercel.app/)
+Explore five connected regions as a knight with a sword and shield. Challenge the wardens in any order. Each victory changes how you fight, and every power stays active for the rest of your journey.
 
-अलाव के पास से दाईं ओर जाएँ। मैदान में पड़ी घंटी से पहला बॉस निकलेगा। उसकी उठी हुई चिमटी देखकर बचने की तैयारी करें। लाल घेरे से बाहर निकलने के बाद सफ़ेद लहर पर भी नज़र रखें। हमला रोकने के लिए वार लगने से ठीक पहले ढाल उठाएँ। बॉस की नारंगी पट्टी के नीचे वाली पट्टी भरते ही कुछ देर के लिए उसका बचाव टूट जाता है। **NOW!** दिखे तो पास जाकर मल्टी-अटैक करें।
+## First encounter
 
-पैकेज में दी गई `Bellwild.html` ब्राउज़र में खोलें। गेम चलाने के लिए Blood या इंटरनेट की ज़रूरत नहीं है। फ़ोन आड़ा रखने से वीडियो जैसा चौड़ा दृश्य मिलता है। बाईं ओर उँगली खिसकाकर चलें। दाईं ओर तलवार, ढाल, दवा, रोल, डैश और मल्टी-अटैक के बटन हैं। दो तीर डैश का और तीन धारियाँ मल्टी-अटैक का निशान हैं।
+From the campfire, follow the trail to the right toward the fallen bell. Watch the Hermit's claws and raise your shield just before impact to parry. When it leaps, leave the red circle and dodge the white shockwave that follows. Fill the thin stagger bar below the boss's health to break its guard. When **NOW!** appears, move in and unleash a flurry.
 
-## कंट्रोल
+## Controls
 
-| काम | बटन |
+| Action | Keyboard or mouse |
 | --- | --- |
-| चलना | W A S D या तीर |
-| तलवार का तीन वार वाला कॉम्बो | J या बायाँ माउस बटन दबाए रखें |
-| चार तेज़ वार | F |
-| डैश | Shift या L |
-| रोल | Space |
-| ढाल और पैरी | K या दायाँ माउस बटन |
-| दवा | Q |
-| अलाव, वेदी या दोबारा चुनौती | पास जाकर E |
-| नक्शा और मिली हुई शक्तियाँ | M दबाएँ और Sword Powers चुनें |
-| आवाज़ | V |
-| पॉज़, मदद या नया गेम | Esc या P |
+| Move | WASD or arrow keys |
+| Three-hit sword combo | Hold J or left click |
+| Flurry | F |
+| Dash, including during a sword swing | Shift or L |
+| Roll | Space |
+| Guard or parry | K or right click |
+| Drink a healing flask | Q |
+| Rest, claim a blessing or start a rematch | E |
+| View the map and sword powers | M |
+| Toggle all audio | V |
+| Pause or resume | Esc or P |
 
-**वार रोककर बचना** — J से वार या F से मल्टी-अटैक करते हुए जिस ओर जाना है उसकी कुंजी के साथ Shift दबाएँ। बिना दिशा दबाए डैश करने पर हीरो लड़ाई में बॉस से दूर हटेगा। डैश में 18 स्टैमिना लगता है और इसे दोबारा इस्तेमाल करने में 0.65 सेकंड लगते हैं। रोल में 20 स्टैमिना लगता है। मल्टी-अटैक के लिए 25 स्टैमिना चाहिए और आम तौर पर यह 4.6 सेकंड में फिर तैयार होता है।
+**Touch controls.** Play in landscape, drag on the left to move and tap the action buttons on the right. The double arrow triggers a dash. The three blades trigger a flurry.
 
-## पाँच बॉस और उनकी शक्तियाँ
+**Dodging.** Hold a direction while dashing to interrupt a combo or flurry. With no direction held, you dash away from the boss. A dash costs 18 stamina and recharges in 0.65 seconds. A roll costs 20 stamina. A flurry costs 25 stamina and normally recharges in 4.6 seconds.
 
-आप किसी भी क्रम में पाँचों इलाक़ों में जा सकते हैं। हर जीत पर एक शक्ति अपने आप सक्रिय होती है। सभी शक्तियाँ एक साथ काम करती हैं।
+## Wardens and rewards
 
-| इलाक़ा और बॉस | हमला | जीत का इनाम |
-| --- | --- | --- |
-| Sunbell Hollow · The Bell Hermit | चिमटी, छलाँग और फैलती सफ़ेद लहर | **Bell Echo** से आख़िरी वार की पहुँच बढ़ती है और 7 अतिरिक्त डैमेज मिलता है |
-| Amberwood · The Briar King | सींगों से टक्कर और काँटों की बौछार | **Briar Heart** से आख़िरी वार लगने पर 4 HP लौटते हैं |
-| Moonfen · The Moonweaver | हवा से झपट्टा और चमकते गोले | **Moon Blade** से मल्टी-अटैक में पाँचवाँ वार जुड़ता है |
-| Orchid Marsh · The Jade Coil | विष के पोखर, दाँतों से झपट्टा और पूँछ का वार | **Jade Edge** से डैश के बाद 2.2 सेकंड के अंदर पहला सफल वार 12 अतिरिक्त डैमेज करता है |
-| Cinder Rise · The Ashwing | उल्काएँ, आग की लहर और लपटें छोड़ता झपट्टा | **Ember Haste** से मल्टी-अटैक 2.6 सेकंड में फिर तैयार होता है |
+| Region | Warden | Attacks to watch | Permanent sword power |
+| --- | --- | --- | --- |
+| Sunbell Hollow | The Bell Hermit | Pincers, leap and shockwave | **Bell Echo** extends finisher reach and adds 7 damage. |
+| Amberwood | The Briar King | Antler charge and thorn bursts | **Briar Heart** restores 4 HP when a finisher lands. |
+| Moonfen | The Moonweaver | Diving strikes and glowing projectiles | **Moon Blade** adds a fifth hit to flurries. |
+| Orchid Marsh | The Jade Coil | Venom pools, fang lunges and tail sweeps | **Jade Edge** adds 12 damage to the first hit within 2.2 seconds of a dash. |
+| Cinder Rise | The Ashwing | Meteors, fire waves and burning dives | **Ember Haste** reduces flurry cooldown to 2.6 seconds. |
 
-लड़ाई छोड़ने के लिए मैदान से दूर जाएँ। अगली बार उस बॉस की सेहत पूरी होगी। जीतने के बाद उसी मैदान के बीच में जाकर **E** दबाएँ और मिली शक्तियों के साथ फिर से लड़ें। एक ही बॉस से दो बार इनाम नहीं मिलता।
+Red diamonds on the map mark wardens. Campfires refill health and flasks. Gold diamonds mark shrines, each granting 15 maximum HP and 2 extra damage per hit. Leaving a fight resets the boss's health. Press **E** at the center of a cleared arena to fight again with your current powers. Each reward can be earned once.
 
-नक्शे पर लाल हीरा बॉस का, आग आराम की जगह का और सुनहरा हीरा वेदी का निशान है। पाँचों वेदियों में से हर एक से 15 अतिरिक्त HP और हर वार पर 2 अतिरिक्त ताक़त मिलती है।
+Resting at a campfire, claiming a blessing or defeating a warden saves progress in local storage for the current browser and site. Saves include the last camp, victories and blessings. Active fights reset on reload. Private browsing or opening the game at a different address may make an earlier save unavailable.
 
-अलाव पर आराम करने, आशीर्वाद लेने या बॉस को हराने पर आख़िरी अलाव, जीते हुए बॉस और मिले हुए आशीर्वाद उसी ब्राउज़र में सेव होते हैं। पुराने तीन बॉस वाले सेव भी काम करते हैं। जारी लड़ाई का हाल सेव नहीं होता। निजी ब्राउज़िंग, लोकल फ़ाइलों पर लगी पाबंदियाँ या गेम का पता बदलने से सेव उपलब्ध नहीं भी हो सकता है।
+## Build and run
 
-## Project and build
+To run the checked-in version, use Python 3 from the project root.
 
-The angle, camp, knight, shell and sword choreography were reconstructed from the uploaded gameplay. Geometry, terrain, animations and synthesized audio are authored in this project. The additional encounters are new designs. The game has no video playback, external assets or runtime network requests.
+```sh
+python3 build.py --hosted
+python3 -m http.server 3000 --directory build
+```
 
-- `src/bellwild.blood` owns the 120 Hz simulation, encounters, damage, stagger, collision, projectiles, checkpoints and progression.
-- `web/models.js` projects articulated 3D meshes into a software depth buffer with a second ground shadow projection. `web/world.js` draws the landscape and props. `web/atlas.json` holds the precomputed terrain, scenery locations and collision circles.
-- `web/game.js`, `web/ui.js` and `web/audio.js` handle browser input, rendering, persistence, menus and Web Audio.
-- `build.py` embeds the compiled Blood WebAssembly module and all assets into a single HTML document.
+Open [localhost on port 3000](http://localhost:3000/). The generated `build/index.html` includes the terrain, audio and WebAssembly module. You can also open that file offline. Browser policies may limit saves for local files.
 
-Use [Blood](https://blood-lang.org/) 0.0.28, Clang and LLD 19, and Python 3. The standard build uses the included terrain atlas.
+### Languages and architecture
+
+| Language | Responsibility |
+| --- | --- |
+| [Blood](https://blood-lang.org/) | [Game simulation](src/bellwild.blood) at 120 Hz, movement, attacks, collisions, enemy behavior and progression. Compiles to WebAssembly. |
+| JavaScript | [Rendering and input](web/game.js), [animated 3D models](web/models.js), [terrain](web/world.js), [interface](web/ui.js) and [Web Audio](web/audio.js). |
+| HTML and CSS | [Page and canvas layout](web/shell.html). |
+| Python | [Build and packaging](build.py) and [browser tests](tests/browser.py). |
+
+The renderer projects articulated meshes into a depth buffer and uses a second projection for ground shadows. GitHub Linguist does not currently recognize `.blood` files, so the repository language chart omits the simulation source.
+
+### Recompile the simulation
+
+Use Blood 0.0.28, Clang and LLD 19, and Python 3.
 
 ```sh
 blood load .
 blood check
 blood lint
-python3 build.py
-python3 -m http.server 3000 --directory build
+python3 build.py --release-assets
 ```
 
-Visit [localhost](http://127.0.0.1:3000/). Use `python3 build.py --bake` after changing terrain generation. It uses Chromium and Python Playwright. For an unbaked development build, run `python3 build.py --live`. The `--web-only` flag reuses an already built `build/game.wasm`.
+Commit the updated module and source digest in `runtime/` after editing Blood. The hosted build checks this digest before packaging. Vercel uses `python3 build.py --hosted` and serves the `build/` directory.
 
-### Static deployment
+Use `python3 build.py --web-only` for web changes after an initial build. When terrain generation changes, run `python3 build.py --web-only --bake` and commit the updated `web/atlas.json`. Baking requires Chromium and Python Playwright. Use `--live` to generate terrain at runtime during development.
 
-Vercel can run `python3 build.py --hosted` with no third-party dependencies. It assembles the page using the checked-in terrain and compiled Blood module in `runtime/`. Run `python3 build.py --release-assets` and commit the updated module and source digest after changing Blood. Use `--bake` too when terrain changes. For a manual deployment, serve only `build/index.html` as the root page.
+### Tests
 
-### Verification
+After building, use Node.js for the simulation tests and Python Playwright with Chromium on your PATH for the browser tests.
 
-Run `node tests/play.mjs` after building to exercise the compiled simulation. The tests place the knight at each arena entrance, feed movement and combat inputs, and check all five wins, dash cancels, flurry contacts, hazards, unlocks, save migration, rematches and the ending. Run `python3 tests/browser.py` with Playwright and Chromium to exercise the single-file page with desktop and emulated mobile input.
+```sh
+node tests/play.mjs
+python3 tests/browser.py
+```
+
+The tests cover all five encounters, dash cancels, sword powers, hazards, saves, rematches, audio playback, keyboard controls and touch input.
+
+## Audio credits
+
+- **The Bell Hermit** is the original instrumental track generated for Bellwild with OpenAI Sound. It loops during warden encounters.
+- **[Hit Swing Sword Small 3](https://freesound.org/s/547041/)** by CogFireStudios, Freesound sound 547041, is the supplied WAV used on confirmed sword hits. The game adjusts playback gain and keeps the sample intact.
+- Web Audio synthesizes the wind, footsteps, misses, parries and other cues. The browser enables sound after your first input.

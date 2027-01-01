@@ -23,7 +23,7 @@ function begin(save={}){
   debt=0;shake=0;clearInput();
   worldMem.fill(0);shotMem.fill(0);effects=[];scene='play';started=false;queue={};keys.clear();held={};
   core.bw_start(ptr,...siteMem,save.wins||0,save.relics||0,save.camp||0);
-  read();camX=w.x;camY=w.y;camera(1)
+  read();camX=w.x;camY=w.y;camera(1);syncMusic()
 }
 function sleepingBell(){
   return !w.boss && !(w.wins&1) && hypot(w.x-arenas[0][0],w.y-arenas[0][1])<530
@@ -240,11 +240,16 @@ const pointers=new Map();
 function clearInput(){held={};queue={};keys.clear();pointers.clear();pad=null}
 function show(next){
   clearInput();scene=next;
-  if(master)master.gain.value=muted?0:next=='play'?.55:.19
+  if(master)master.gain.value=muted?0:next=='play'?.55:.19;
+  syncMusic()
 }
 function menu(action){
   unlock();sound('bell');
-  if(action==='sound'){muted=!muted;unlock();if(master)master.gain.value=muted?0:.55;return}
+  if(action==='sound'){
+    muted=!muted;unlock();
+    if(master)master.gain.value=muted?0:scene==='play'?.55:.19;
+    syncMusic();return
+  }
   if(action==='back'||action==='close')show(scene=='map'?fromScene:scene=='powers'?'map':scene=='reset'?lastScene:'play');
   if(action==='pause')show('pause');
   if(action==='resume')show('play');
@@ -323,6 +328,7 @@ function tick(dt){
   core.bw_step(ptr,...siteMem,...wallMem,shotMem.byteOffset,shotMem.length,dt,dx,dy,buttons);
   read();
   for(let id of Object.keys(queue))queue[id]=max(0,queue[id]-dt);
+  if(prev.boss!==w.boss || (prev.bhp>0)!==(w.bhp>0) || (prev.hp>0)!==(w.hp>0))syncMusic();
   if(prev.freeze<=0)queue.use=0;
   if(w.guard)queue.guard=0;
   if(prev.intro>1.66&&w.intro<=1.66&&w.boss===1){

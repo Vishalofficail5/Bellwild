@@ -35,18 +35,37 @@ with sync_playwright() as runner:
         return hand[0]>10 && shoulder[1]>5 && Math.abs(hand[1])<1 &&
                Math.abs(tip[1])<1 && tip[0]>hand[0] && tip[2]>36
     }).every(Boolean)''')
+    # Count actual sample starts, independently of the synth for missed swings.
+    page.evaluate('''() => {
+        window.impactStarts=0;
+        const original=AudioBufferSourceNode.prototype.start;
+        AudioBufferSourceNode.prototype.start=function(...args){
+            if(impactBuffer && this.buffer===impactBuffer)window.impactStarts++;
+            return original.apply(this,args)
+        }
+    }''')
+    page.keyboard.press('j')
+    page.wait_for_function('!!impactBuffer && !!musicBuffer && !w.lock')
+    assert page.evaluate('impactStarts===0 && !musicSource && !w.boss')
     page.keyboard.down('d')
     page.wait_for_function('w.x > -515')
     page.keyboard.up('d')
+    page.wait_for_function('musicSource?.source.loop && musicSource.source.buffer===musicBuffer')
     page.keyboard.down('j')
     page.wait_for_function('w.bhp<w.bmax')
     page.keyboard.up('j')
+    assert page.evaluate('impactStarts>0')
+    page.keyboard.press('v')
+    assert page.evaluate('muted && !musicSource && master.gain.value===0')
+    page.keyboard.press('v')
+    assert page.evaluate('!muted && !!musicSource')
     page.keyboard.press('m')
     page.wait_for_function("scene==='map' && controls.some(i=>i.id==='back')")
     page.mouse.click(*button(page, 'powers'))
     page.wait_for_function("scene==='powers'")
     page.keyboard.press('Escape')
     page.wait_for_function("scene==='map'")
+    assert page.evaluate('!musicSource')
     now = page.evaluate('w.clock')
     page.wait_for_timeout(90)
     assert page.evaluate('w.clock') == now
@@ -54,8 +73,9 @@ with sync_playwright() as runner:
     page.keyboard.press('Escape')
     page.wait_for_function("scene==='pause' && controls.some(i=>i.id==='resume')")
     page.keyboard.press('Escape')
+    assert page.evaluate('!!musicSource')
     page.evaluate("() => {for(let i=0;i<6500 && scene==='play';i++)tick(1/120)}")
-    assert page.evaluate('scene') == 'dead'
+    assert page.evaluate("scene==='dead' && !musicSource")
     page.keyboard.press('Enter')
     assert page.evaluate('w.hp===100 && w.boss===0 && w.camp===1')
     page.keyboard.press('e')
