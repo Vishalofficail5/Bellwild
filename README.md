@@ -84,11 +84,14 @@ Use `python3 build.py --web-only` for web changes after an initial build. When t
 After building, use Node.js for the simulation tests and Python Playwright with Chromium on your PATH for the browser tests.
 
 ```sh
+python3 tests/release.py
 node tests/play.mjs
 python3 tests/browser.py
 ```
 
 The tests cover all five encounters, dash cancels, sword powers, hazards, saves, rematches, audio playback, keyboard controls and touch input.
+
+To check a downloaded production page, run `python3 tests/release.py path/to/index.html`. This checks the English page and sharing metadata, scans for Devanagari text, and compares both embedded audio files with the originals.
 
 ## Audio credits
 
