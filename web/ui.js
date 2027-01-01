@@ -54,7 +54,7 @@ function icon(type,x,y,s=1){
     line(c,amber,2,-8,1,-1,8);line(c,amber,2,-4,5,-8,9)
   }else if(type=='guard'){
     poly(c,cream,0,-8,7,-5,6,3,0,9,-6,3,-7,-5);
-    poly(c,'#9a253c',0,-6,5,-4,4,2,0,6,-4,2,-5,-4)
+    poly(c,'#205dea',0,-6,5,-4,4,2,0,6,-4,2,-5,-4)
   }else if(type=='roll'){
     c.beginPath();c.arc(0,0,6,-1.28,4.1);c.lineWidth=2;c.stroke();
     poly(c,cream,-7,-1,-7,-8,0,-5)

@@ -235,7 +235,7 @@ function loadSave(){
 function saveGame(){
   try{localStorage.setItem(saveKey,JSON.stringify({camp:w.camp,wins:w.wins,relics:w.relics}))}catch{}
 }
-let touchMode=false,fromScene='play',lastScene='play',stepPeriod=0;
+let touchMode=false,fromScene='play',lastScene='play';
 const pointers=new Map();
 function clearInput(){held={};queue={};keys.clear();pointers.clear();pad=null}
 function show(next){
@@ -377,9 +377,12 @@ function tick(dt){
   if(w.relics!==prev.relics||w.wins!==prev.wins||w.camp!==prev.camp||w.flash>prev.flash&&w.notice===1)saveGame();
   if(w.end&&!prev.end)show('win');
   if(w.hp<=0&&w.death<=0)show('dead');
-  if(w.moving&&w.hp&&w.freeze<=0){
-    stepPeriod+=dt;
-    if(stepPeriod>.173){stepPeriod=0;sound('step');burst(w.x,w.y,3,['#d7c685','#939987'],1,25)}
+  let step=floor(w.stride/PI);
+  if(w.moving&&w.hp>0&&step>floor(prev.stride/PI)){
+    let [x,y]=runStep(w,step%2?-1:1);
+    y+=step%2?-4:4;
+    sound('step');
+    burst(w.x+x*cos(w.face)-y*sin(w.face),w.y+x*sin(w.face)+y*cos(w.face),3,['#d7c685','#939987'],1,25)
   }
   if(w.roll&&Math.random()<.42)burst(w.x,w.y,2,['#ece0c1'],1,40);
   if(wind)wind.frequency.value=540+sin(t*.46)*116;
