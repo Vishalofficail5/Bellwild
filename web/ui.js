@@ -107,7 +107,10 @@ const powers=[
   ['BRIAR HEART','FINISHERS RESTORE 4 HP'],
   ['MOON BLADE','FLURRY STRIKES FIVE TIMES'],
   ['JADE EDGE','DASH THEN STRIKE  +12 DAMAGE'],
-  ['EMBER HASTE','FLURRY RECHARGES IN 2.6 S']
+  ['EMBER HASTE','FLURRY RECHARGES IN 2.6 S'],
+  ['IRON BREAK','BUILD STAGGER FASTER'],
+  ['FROST BREATH','FASTER STAMINA RECOVERY'],
+  ['SUN EDGE','FINISHERS DEAL +6 DAMAGE']
 ];
 function hud(){
   controls=[];
@@ -129,6 +132,7 @@ function hud(){
     label(names[w.boss-1],W/2,y-10,4/3);
     bar((W-b)/2,y,b,11,w.bhp/w.bmax,'#b6b9b9','#cb6729','#ffa749');
     bar(W/2-b*.28,y+13,b*.56,5,w.stagger/100,'#38505c','#e0ebb2','#fff0ad');
+    if(w.rage)label("ENRAGED",W/2,y+26,1.15,"#ff9473");
     if(w.mode===4&&w.timer>w.duration-.88)label('NOW!',X(w.bx),Y(w.by)-96,2,amber);
     if(w.intro>0&&w.intro<2.26){
       c.globalAlpha=clamp(min(w.intro,2.26-w.intro)*3);label(names[w.boss-1],W/2,H*.35,2.25);c.globalAlpha=1
@@ -136,7 +140,7 @@ function hud(){
   }else if(!w.boss){
     let a=biome(w.x,w.y);
     label(areas[a],W/2,25,4/3);
-    if(w.focus)button('use',(mobile?'':'E   ')+(w.focus<=5?'REST AT FIRE':w.focus>10?'REMATCH':'CLAIM BLESSING'),W/2,H-(mobile&&W<610?182:69))
+    if(w.focus)button('use',(mobile?'':'E   ')+(w.focus<=8?'REST AT FIRE':w.focus>16?'REMATCH':'CLAIM BLESSING'),W/2,H-(mobile&&W<610?182:69))
   }
   if(w.flash>0){
     let msg=['','RESTED   +   GAME SAVED','BLESSING   +15 HP   +2 POWER','WARDEN DEFEATED','LEFT THE ARENA'][w.notice];
@@ -174,7 +178,7 @@ function panel(){
     for(let i=0;i<arenas.length;i++){
       let [a,b]=map(arenas[i]),won=w.wins&(1<<i);
       diamond(a,b,7,coalInk);diamond(a,b,5,won?aqua:'#ff6452');
-      label(won?'CLEARED':names[i].slice(4),a,b-(i>2?30:16),1.13,won?aqua:cream);
+      label(won?'CLEARED':names[i].slice(4),a,b-(i===3||i===4?23:16),1.08,won?aqua:cream);
       icon('fire',...map(camps[i]),.91);
       if(!(w.relics&(1<<i)))diamond(...map(relics[i]),4,amber)
     }
@@ -186,22 +190,22 @@ function panel(){
     button('powers','SWORD POWERS',x-82,low-24,156);button('back','RETURN',x+82,low-24,156);
   }else if(scene==='powers'){
     powers.forEach(([title,detail],i)=>{
-      let known=w.wins&(1<<i),y=top+62+i*(high-107)/5;
+      let known=w.wins&(1<<i),y=top+54+i*(high-120)/(powers.length-1);
       diamond(x-166,y,4,known?aqua:'#756653');
-      label(known?title:names[i],x-152,y,1.42,known?amber:'#b5a692','left');
-      label(known?detail:'DEFEAT THIS WARDEN',x-152,y+17,1.26,known?aqua:'#838883','left')
+      label(known?title:names[i],x-152,y,1.24,known?amber:'#b5a692','left');
+      label(known?detail:'DEFEAT THIS WARDEN',x-152,y+13,1.05,known?aqua:'#838883','left')
     });
     button('back','WORLD MAP',x,low-24)
   }else if(scene=='pause'){
-    label('DEFEAT THE FIVE WARDENS',x,top+53,4/3);
+    label('DEFEAT THE EIGHT WARDENS',x,top+53,4/3);
     let rows=[['WASD / ARROWS','MOVE'],['J / LEFT CLICK','SWORD COMBO'],['F','FLURRY'],['SHIFT / L','DASH OUT OF ATTACK'],['SPACE','DODGE ROLL'],['K / RIGHT CLICK','BLOCK OR PARRY'],['Q / E','HEAL / INTERACT'],['M / V','MAP / SOUND']];
     rows.forEach(([a,b],i)=>{let yy=top+75+i*(high-198)/7;label(a,x-155,yy,1.27,amber,'left');label(b,x+155,yy,1.27,cream,'right')});
     button('resume','RESUME',x,low-87,242);button('map','WORLD MAP',x-63,low-56,116);button('sound',muted?'SOUND OFF':'SOUND ON',x+63,low-56,116);
     button('reset','NEW GAME',x,low-25,242)
   }else{
     let won=scene=='win',dead=scene=='dead';
-    label(dead?'RETURN TO THE LAST CAMPFIRE':won?'ALL FIVE WARDENS HAVE FALLEN':'THIS WILL CLEAR YOUR SAVED JOURNEY.',x,y-76,4/3);
-    for(let i=0;i<names.length;i++)label(names[i],x,y-44+19*i,4/3,w.wins&(1<<i)?aqua:'#988f7f');
+    label(dead?'RETURN TO THE LAST CAMPFIRE':won?'ALL EIGHT WARDENS HAVE FALLEN':'THIS WILL CLEAR YOUR SAVED JOURNEY.',x,y-76,4/3);
+    for(let i=0;i<names.length;i++)label(names[i],x+(i<4?-86:86),y-44+23*(i%4),1.25,w.wins&(1<<i)?aqua:'#988f7f');
     if(!dead)button(won?'resume':'confirm',won?'KEEP EXPLORING':'START OVER',x,y+69);
     button(dead?'retry':won?'reset':'back',dead?'RISE AGAIN':won?'NEW GAME':'CANCEL',x,y+101)
   }
@@ -226,6 +230,19 @@ function warnings(){
   }else if(a===6||a===9){
     for(let j=-2-w.rage;j<=2+w.rage;j++){
       let angle=w.bf+j*(a===6?.27:.39);line(c,a===6?'#fface6b0':'#baff62c2',1.5,x,y,x+cos(angle)*134,y+sin(angle)*134*S)
+    }
+  }else if(a===18){
+    for(let j=0;j<4;j++){
+      const u=w.bf+PI*j/2,dx=cos(u),dy=sin(u),v=24;
+      poly(c,'#ff672354',x-dy*v,y+dx*v*S,x+dy*v,y-dx*v*S,
+        x+dx*560+dy*v,y+(dy*560-dx*v)*S,x+dx*560-dy*v,y+(dy*560+dx*v)*S);
+      for(let i of [-v,v])line(c,'#ffcc51',2,x-dy*i,y+dx*i*S,x+dx*560-dy*i,y+(dy*560+dx*i)*S)
+    }
+  }else if(a===16||a===17){
+    arc(x,y,32+p*42,0,TAU,'#7fe2ff',2.5,'#3259da42');
+    for(let j=0;j<4;j++){
+      let u=w.bf+(j+.5)*PI/2;
+      line(c,'#c2fcff',2,x,y,x+cos(u)*94,y+sin(u)*94*S)
     }
   }else if(a===12){
     arc(x,y,22+p*87,0,TAU,'#ffa84d',2.7,'#ff461025');
@@ -254,7 +271,21 @@ function groundWarnings(){
     let life=shotMem[i+4],k=shotMem[i+5];if(!life||k<9)continue;
     let x=X(shotMem[i]),y=Y(shotMem[i+1]);
     c.save();
-    if(k===11){
+    if(k===20){
+      const f=clamp(1-life/.82);
+      arc(x,y,104,0,TAU,'#ff4745',3,'#f91a3244');
+      arc(x,y,104*f,0,TAU,'#fff0a4',3);
+      label('COUNTER',x,y+47,1.48,cream)
+    }else if(k===16){
+      let r=life*176;
+      arc(x,y,r,0,TAU,'#479aeeb8',18);arc(x,y,r,0,TAU,'#caffff',3);
+      for(let j=0;j<24;j++)diamond(x+r*cos(j*TAU/24),y+r*S*sin(j*TAU/24),3,'#ffffff')
+    }else if(k===15||k===19){
+      const f=clamp(1-life/(k===15?.89:.78));
+      arc(x,y,38,0,TAU,'#ff8841',2,'#ff281147');arc(x,y,38*f,0,TAU,amber,2);
+      if(k===19){glow(c,x,y-80*life,21,'#ff9800');diamond(x,y-80*life,7,'#fffcbd')}
+      else for(let j=0;j<4;j++)line(c,amber,1.6,x,y,x+25*cos(j*1.6),y+15*sin(j*1.6))
+    }else if(k===11){
       let f=clamp(1-life/.71);
       arc(x,y,45,0,TAU,'#ff5221',2,'#ec2e185c');arc(x,y,45*f,0,TAU,'#ffe981',2);
       for(let j of [-1,1])line(c,'#ffb973',1.3,x-10,y-j*6,x+10,y+j*6)
@@ -323,7 +354,7 @@ function particles(){
   if(w.guard)arc(x,y-13,24,w.face-1.12,w.face+1.12,w.parry?'#fdf4ac':'#9cdeff',2,'#7fc4ff23');
   if(w.heal){glow(c,x,y-17,44,'#83ffab',w.heal*.8);arc(x,y,17+(.75-w.heal)*25,0,TAU,'#85eaa6')}
   for(let i=0;i<shotMem.length;i+=6)if(shotMem[i+4]>0){
-    let x=X(shotMem[i]),y=Y(shotMem[i+1]),kind=shotMem[i+5],col=kind===2?'#ff982e':kind===4?'#a7ff24':'#eb7dff';
+    let x=X(shotMem[i]),y=Y(shotMem[i+1]),kind=shotMem[i+5],col=kind===7?'#5cfeff':kind===2?'#ff982e':kind===4?'#a7ff24':'#eb7dff';
     if(kind===11){
       let z=shotMem[i+4]*380;
       line(c,'#fd632eaf',11,x,y-z,x+17,y-z-68);line(c,'#ffcd46',5,x,y-z,x+14,y-z-52);

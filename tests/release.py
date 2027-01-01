@@ -28,9 +28,9 @@ def verify(path):
     page.feed(html)
     assert page.language == 'en'
     assert page.metadata['og:locale'] == 'en_US'
-    assert page.metadata['og:title'] == 'Bellwild · The Five Wardens'
+    assert page.metadata['og:title'] == 'Bellwild · The Eight Wardens'
     assert page.metadata['description'] == page.metadata['og:description']
-    assert page.metadata['description'].startswith('Explore five regions')
+    assert page.metadata['description'].startswith('Explore eight regions')
     assert not re.search(r'[\u0900-\u097f]', html), 'Unexpected Devanagari text in release'
     assets = Path(__file__).resolve().parents[1] / 'web' / 'audio'
     for key, name in [('bossMusic', 'bell-hermit.mp3'), ('swordImpact', 'sword-hit.wav')]:

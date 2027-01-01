@@ -15,25 +15,41 @@ const data=buf(new Float64Array(keys.length));
 const w=Object.fromEntries(keys.map((k,i)=>[k,i]));
 for(let k in w){let i=w[k];Object.defineProperty(w,k,{get:()=>data[i],set:v=>{data[i]=v}})}
 let pts=buf(runInNewContext(readFileSync('web/world.js','utf8')+';sites.flat()')),shots=buf(new Float64Array(192)),walls=buf(JSON.parse(readFileSync("web/atlas.json","utf8")).walls);
+const spawns=runInNewContext(readFileSync('web/world.js','utf8')+';patrols.flat()');
+const mobs=buf(spawns);
 function start(wins=0,relics=0,camp=0){
-  data.fill(0);shots.fill(0);e.bw_start(data.byteOffset,pts.byteOffset,pts.length,wins,relics,camp)
+  mobs.set(spawns);data.fill(0);shots.fill(0);e.bw_start(data.byteOffset,pts.byteOffset,pts.length,wins,relics,camp)
 }
 const dt=1/120;
 function tick(x=0,y=0,a=0,d=0,g=0,h=0,u=0,dash=0,multi=0){
-  e.bw_step(data.byteOffset,pts.byteOffset,pts.length,walls.byteOffset,walls.length,shots.byteOffset,shots.length,dt,x,y,a|d<<1|g<<2|h<<3|u<<4|dash<<5|multi<<6)
+  e.bw_step(data.byteOffset,pts.byteOffset,pts.length,walls.byteOffset,walls.length,shots.byteOffset,shots.length,mobs.byteOffset,mobs.length,dt,x,y,a|d<<1|g<<2|h<<3|u<<4|dash<<5|multi<<6)
 }
 function frames(n,...input){for(let i=0;i<n;i++)tick(...input)}
 function enter(i){w.x=pts[2*i]-139;w.y=pts[2*i+1]+42;tick();assert.equal(w.boss,i+1)}
 function fight(i,mode){
   let moves=new Set(),parry=0,dodge=0,taken=0;
-  for(let n=0;n<120*155&&w.hp>0&&w.bhp>0;n++){
+  for(let n=0;n<120*215&&w.hp>0&&w.bhp>0;n++){
     let sx=w.bx-w.x,sy=w.by-w.y,d=Math.hypot(sx,sy);
     if(w.mode===1)moves.add(w.attack);
-    let defend=mode==='skilled'&&w.mode===1&&w.timer<.48&&w.radius>0;
-    let danger=mode==='skilled' && ![3,7,13].includes(w.attack) &&
+    let skilled=mode==='skilled',leap=[3,7,13].includes(w.attack);
+    let defend=skilled&&w.mode===1&&w.timer<.48&&(w.radius>0||w.attack===18);
+    let danger=skilled && !leap &&
       ((defend&&w.timer<.035)||(w.mode===2&&w.timer>w.duration-.14));
+    // Guard against incoming waves and the last flash of a marked impact.
+    let hazard=false;
+    if(skilled)for(let j=0;j<shots.length;j+=6){
+      let life=shots[j+4],kind=shots[j+5];
+      if(!life)continue;
+      let dist=Math.hypot(w.x-shots[j],w.y-shots[j+1]);
+      if(([11,15,19].includes(kind)&&life<.1&&dist<49)||
+         (kind===20&&life<.12&&dist<110)||
+         (kind===12&&Math.abs(dist-22-(1.25-life)*190)<25)||
+         (kind===16&&Math.abs(dist-life*176)<22))hazard=true;
+    }
     let move=mode==='wait'||mode==='spam'&&n>85?0:1;
-    tick(move*sx/d,move*sy/d,+(mode!=='wait'&&!defend&&!danger),+(danger&&[4,8].includes(w.attack)||mode==='skilled'&&w.mode===2&&w.height>0&&w.timer<.18&&!w.roll),+(danger&&![4,8].includes(w.attack)),+(mode==='skilled'&&w.hp<57));
+    let roll=danger&&[4,8].includes(w.attack)||skilled&&w.mode===2&&leap&&w.height>0&&w.timer<.18&&!w.roll;
+    let guard=!roll&&(hazard||danger&&![4,8].includes(w.attack));
+    tick(move*sx/d,move*sy/d,+(mode!=='wait'&&!defend&&!danger&&!guard),+roll,+guard,+(skilled&&w.hp<65));
     taken+=w.blowEvent; if(w.defendEvent===2)parry++;
     if(w.roll>0)dodge++;
     assert.ok(data.every(Number.isFinite))
@@ -71,23 +87,24 @@ frames(54);
 tick(0,0,0,0,0,0,1);
 assert.equal(w.hp,100);
 assert.equal(w.flask,3);
-for(let i=0;i<5;i++){
-  w.x=pts[20+i*2];w.y=pts[21+i*2]+26;
+for(let i=0;i<8;i++){
+  w.x=pts[32+i*2];w.y=pts[33+i*2]+26;
   frames(5,0,0,0,0,0,0,1);
   assert.equal(w.maxhp,115+i*15)
 }
-assert.equal(w.relics,31);
+assert.equal(w.relics,255);
 start(0,7,2);
 assert.equal(w.maxhp,145);
 assert.equal(w.camp,2);
-for(let i=0;i<5;i++){
+for(let i=0;i<8;i++){
   start(0,0,1);enter(i);fight(i,'spam');
 }
 start(0,0,1);
-for(let i=0;i<5;i++){
-  enter(i);fight(i,'skilled');frames(280);
+for(let i=0;i<8;i++){
+  start((1<<i)-1,(1<<i)-1,i+1);enter(i);fight(i,'skilled');frames(280);
   assert.equal(w.boss,0);
   assert.equal(w.wins,(2<<i)-1);
+  assert.equal(w.end,+(i===7));
   frames(13);assert.equal(w.boss,0)
 }
 assert.equal(w.end,1);
@@ -155,13 +172,13 @@ for(const wins of [0,1]){
   assert.equal(w.bmax-w.bhp,wins?23:0)
 }
 // Camp indices, save migration, rematch with all five powers and no repeat reward.
-for(let i=0;i<5;i++){
+for(let i=0;i<8;i++){
   start(7,7,i+1);
   assert.equal(w.maxhp,145);assert.equal(w.camp,i+1);
   assert.equal(w.focus,i+1);assert.equal(w.wins,7);assert.equal(w.boss,0);
 }
 start(31,31,1);w.x=pts[0]-50;w.y=pts[1];tick();
-assert.equal(w.focus,11);tick(0,0,0,0,0,0,1);
+assert.equal(w.focus,17);tick(0,0,0,0,0,0,1);
 assert.equal(w.repeatFight,1);w.intro=0;w.bhp=1;
 frames(28,0,0,1);frames(260);assert.equal(w.boss,0);assert.equal(w.wins,31);assert.equal(w.end,0);
 // The first flash of a meteor is harmless. Its final frame and expanding
@@ -172,3 +189,39 @@ for(const [kind,life,dist,damage] of [[11,.5,0,0],[11,.006,0,19],[12,.75,0,0],[1
   assert.equal(w.hp,100-damage)
 }
 console.log("Dash cancels, hit stop, flurry, powers, hazards, save migration and rematches passed.")
+
+// New hazards have a warning and a safe side. Show that the counter can
+// be avoided without removing the next boss attack.
+for(const [kind,life,dist,damage] of [[15,.5,0,0],[15,.006,20,26],[16,.51,88,24],
+  [16,.51,64,0],[19,.006,39,0],[19,.006,37,26],[20,.006,100,36],[20,.006,105,0]]){
+  start();enter(6);
+  shots.set([w.x+dist,w.y,0,0,life,kind]);tick();
+  assert.equal(w.hp,100-damage)
+}
+spar();w.pressure=8;tick();
+assert.equal(shots[5],20);assert.equal(w.pressure,0);
+dash(0,1);frames(102);assert.equal(w.hp,100);
+spar(32);frames(18,0,0,1);assert.ok(w.stagger>3.6);
+spar(64);w.stamina=0;frames(120);assert.equal(w.stamina,30);
+spar(128);w.combo=2;w.chain=.5;frames(26,0,0,1);assert.equal(w.bmax-w.bhp,22);
+
+// Verify all patrol spawns on the baked map, including damage, parries,
+// defeat and a clear path into the next arena.
+for(let k=0;k<mobs.length;k+=10){
+  start();
+  for(let j=0;j<walls.length;j+=3){
+    assert.ok(Math.hypot(mobs[k]-walls[j],mobs[k+1]-walls[j+1])>walls[j+2]+16,'blocked patrol '+k/10)
+  }
+  w.x=mobs[k]-35;w.y=mobs[k+1];frames(120);
+  assert.equal(w.boss,0);assert.ok(w.hp<100);
+  for(let n=0;n<420&&mobs[k+5];n++)tick(0,0,1);
+  assert.equal(mobs[k+5],0);assert.equal(w.wins,0);assert.equal(w.trailKill,1);
+  start();
+  w.x=mobs[k]-31;w.y=mobs[k+1];tick();
+  while(mobs[k+7]>.07)tick();
+  frames(12,0,0,0,0,1);
+  assert.equal(w.hp,100);assert.ok(mobs[k+7]>1.4)
+}
+for(let i=0;i<8;i++)for(let j=0;j<i;j++)
+  assert.ok(Math.hypot(pts[i*2]-pts[j*2],pts[i*2+1]-pts[j*2+1])>1200);
+console.log(mobs.length/10,'patrol battles, spacing, counters, powers and hazard checks passed.');

@@ -1,12 +1,18 @@
-# Bellwild · The Five Wardens
+# Bellwild · The Eight Wardens
 
-[Play Bellwild in your browser](https://bellwild-five-wardens.vercel.app/)
+[Play Bellwild in your browser](https://bellwild-eight-wardens.vercel.app/)
 
-Explore five connected regions as a knight with a sword and shield. Challenge the wardens in any order. Each victory changes how you fight, and every power stays active for the rest of your journey.
+Explore eight connected regions as a knight with a sword and shield. Challenge the wardens in any order. Each victory changes how you fight, and every power stays active for the rest of your journey.
 
 ## First encounter
 
 From the campfire, follow the trail to the right toward the fallen bell. Watch the Hermit's claws and raise your shield just before impact to parry. When it leaps, leave the red circle and dodge the white shockwave that follows. Fill the thin stagger bar below the boss's health to break its guard. When **NOW!** appears, move in and unleash a flurry.
+
+## Surviving the trails
+
+The eight arenas are at least 1,200 world units apart. Watch for 27 enemies along the trails. Hounds rush in for a quick bite. Armored beetles attack more slowly and strike all around them. Parry just before the warning fills to stun either enemy. Each kill restores up to 15 stamina. Patrols return when you reload or respawn.
+
+Wardens resist attacks while winding up and striking. Attack during recovery, and watch for **COUNTER** after eight hits. The red circle stays on the ground for 0.82 seconds. Dash out or parry the blast. A successful parry resets the hit count. Below 55% health a warden becomes enraged, deals 22% more damage, and counters after six hits. Wardens gain health as you earn powers and blessings.
 
 ## Controls
 
@@ -37,10 +43,19 @@ From the campfire, follow the trail to the right toward the fallen bell. Watch t
 | Moonfen | The Moonweaver | Diving strikes and glowing projectiles | **Moon Blade** adds a fifth hit to flurries. |
 | Orchid Marsh | The Jade Coil | Venom pools, fang lunges and tail sweeps | **Jade Edge** adds 12 damage to the first hit within 2.2 seconds of a dash. |
 | Cinder Rise | The Ashwing | Meteors, fire waves and burning dives | **Ember Haste** reduces flurry cooldown to 2.6 seconds. |
+| Copper Vale | The Iron Tusk | Return charges, ground ruptures and sweeps | **Iron Break** increases stagger from sword hits. |
+| Winterglass | The Frost Oracle | Closing ice rings, spiraling shards and dives | **Frost Breath** restores stamina 25% faster. |
+| Dawn Bastion | The Sun Titan | Rotating solar crosses, falling suns and fire dives | **Sun Edge** adds 6 damage to finishers. |
 
 Red diamonds on the map mark wardens. Campfires refill health and flasks. Gold diamonds mark shrines, each granting 15 maximum HP and 2 extra damage per hit. Leaving a fight resets the boss's health. Press **E** at the center of a cleared arena to fight again with your current powers. Each reward can be earned once.
 
 Resting at a campfire, claiming a blessing or defeating a warden saves progress in local storage for the current browser and site. Saves include the last camp, victories and blessings. Active fights reset on reload. Private browsing or opening the game at a different address may make an earlier save unavailable.
+
+Saves from the five-warden edition carry over on the [original game address](https://bellwild-five-wardens.vercel.app/). Return to the same address and browser to keep your progress. Defeat all eight wardens to see the ending.
+
+## Deployments
+
+Vercel builds the `bellwild-eight-wardens` project directly from this repository. Pull request branches receive preview builds. A successful build of `main` updates production after a merge. The original `bellwild-five-wardens` project serves that production site through a rewrite to keep existing bookmarks and local saves working.
 
 ## Build and run
 
@@ -89,7 +104,7 @@ node tests/play.mjs
 python3 tests/browser.py
 ```
 
-The tests cover all five encounters, dash cancels, sword powers, hazards, saves, rematches, audio playback, keyboard controls and touch input.
+The tests cover all eight encounters, dash cancels, sword powers, hazards, saves, rematches, audio playback, keyboard controls and touch input.
 
 To check a downloaded production page, run `python3 tests/release.py path/to/index.html`. This checks the English page and sharing metadata, scans for Devanagari text, and compares both embedded audio files with the originals.
 

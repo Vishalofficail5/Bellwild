@@ -354,7 +354,7 @@ function rig(w,t,player){
   baseZ=player?(w.roll?sin(PI*w.roll/.27)*7:w.hp<=0?-10:0):0;
   flash=player?(w.hurt>.26?106:0):clamp((w.bhurt-.035)/.10)*147;
   rgba.fill(0);silhouette.fill(0);depth.fill(-2000);
-  if(player)knight(w,t);else [hermit,stag,moth,serpent,phoenix][w.boss-1](w,t);
+  if(player)knight(w,t);else [hermit,stag,moth,serpent,phoenix,ironTusk,frostOracle,sunTitan,roadHound,stagBeetle][w.boss-1](w,t);
   ink.putImageData(pixels,0,0);shade.putImageData(mask,0,0);
 }
 
@@ -452,4 +452,125 @@ function phoenix(w,t){
     rod(add(head,[-1,14*i,9]),add(head,[16,8*i,5]),4,1,hot)
   }
   bend(trim,8,add(head,[10,0,0]),add(head,[24,0,-3]),add(head,[24,0,-13]))
+}
+
+// The boar plants its forefeet, then lowers its tusks before a charge.
+function ironTusk(w,t){
+  const hide=0x542333,copper=0xc35429,plate=0x3e3650,ivory=0xffedbd;
+  const wind=w.mode===1?1-w.timer/w.duration:0,run=w.march>0?1:0;
+  let z=44+sin(t*3)*2+run*abs(sin(w.bstep))*4-(w.mode===4?17:0);
+  let head=[42+wind*7,0,z+5-17*wind+(w.mode===2&&w.attack===15?16:0)];
+  egg([-5,0,z],52,32,33,hide,12);
+  for(let j=-2;j<=2;j++){
+    let x=15*j,h=z+23-j*j*2;
+    egg([x,0,h-7],14,34-abs(j)*2,21,j%2?plate:copper,10,42);
+    rod([x,0,h+9],[x-14,0,h+33-abs(j)*5],8,.1,j%2?gold:ivory)
+  }
+  for(let i of [-1,1]){
+    for(let j of [-1,1]){
+      let a=i*j*sin(w.bstep)*run,x=j*29;
+      let elbow=[x-8*j,i*20,19+a*3],hoof=[x+13*a,i*21,6+max(0,i*j*cos(w.bstep))*run*11];
+      rod([x,i*18,z],elbow,15,10,hide);rod(elbow,hoof,10,7,copper);
+      egg(hoof,12,9,7,coal);rod(elbow,add(elbow,[0,0,4]),11,12,gold)
+    }
+    let q=(x,y,z)=>add(head,[x,i*y,z]);
+    egg(q(-12,20,8),16,14,19,plate,9,44);
+    rod(q(-5,14,17),q(-19,31,38),10,.1,copper);
+    egg(q(15,18,6),7,5,6,coal);egg(q(17,21,6),3,3,3,w.rage?red:0xffbe21,8,92);
+    rod(q(5,21,17),q(24,15,9),6,2,gold);
+    bend(ivory,9,q(21,13,-10),q(35,28,-9),q(40,38,3),q(33,42,26));
+    rod(q(22,14,-10),q(27,19,-10),10,9,gold);
+    egg(q(36,6,-6),2,3,3,coal)
+  }
+  egg(head,26,22,23,copper,12,30);
+  egg(add(head,[22,0,-6]),16,15,11,0x953735,10);
+  rod(add(head,[-7,0,23]),add(head,[29,0,3]),9,5,plate);
+  bend(hide,4,[-49,0,z],[-67,sin(t*5)*9,z+6],[-69,3,z-13])
+}
+
+// A floating masked oracle with a rotating ice crown and trailing silk.
+function frostOracle(w,t){
+  const ice=0x85edff,blue=0x296ac3,night=0x22225b,silk=0x6845be;
+  let wind=w.mode===1?1-w.timer/w.duration:0;
+  let z=w.mode===4?39:69+6*sin(t*3)+wind*11;
+  for(let j=0;j<12;j++){
+    let a=j*TAU/12+t*.54,flare=29+5*sin(4*t+j);
+    let p=[cos(a)*13,sin(a)*13,z-5],q=[cos(a)*flare,sin(a)*flare,z-41],
+        r=[cos(a+.51)*flare,sin(a+.51)*flare,z-41],tip=[cos(a+.25)*(flare+10),sin(a+.25)*(flare+10),max(2,z-61+sin(t*3+j)*5)];
+    face(j%2?silk:night,p,q,r);face(j%2?blue:ice,q,r,tip);rod(p,q,1.3,1,ice,4);
+    let u=a+t*(w.mode===2?2:0),v=[cos(u)*50,sin(u)*50,z-8+sin(2*u)*13];
+    rod(v,add(v,[0,0,16]),5,.1,ice,5,65);rod(v,add(v,[0,0,-13]),5,.1,blue,5,50)
+  }
+  egg([0,0,z],17,17,27,night,10,28);
+  for(let i of [-1,1]){
+    let wrist=[24+17*wind,i*(55-19*wind),z+wind*32+6*sin(t*4)];
+    let elbow=[-6,i*36,z-10+wind*22];
+    rod([0,i*12,z+9],elbow,10,7,silk);rod(elbow,wrist,8,5,blue);
+    egg(wrist,7,7,8,ice,8,80);
+    for(let j=0;j<4;j++)rod([0,i*(14+j*5),z+10-j*4],[-16,i*(27+j*6),z+43-j*7],7,.15,j%2?ice:blue,5,45);
+    for(let j=-1;j<=1;j++)rod(wrist,add(wrist,[10,j*5,8]),2,.3,silver)
+  }
+  let h=[4,0,z+28];egg(h,16,16,19,blue,10,58);egg(add(h,[8,0,1]),11,14,15,night,10);
+  for(let i of [-1,1]){
+    rod(add(h,[17,2*i,0]),add(h,[14,11*i,5]),2.3,1,ice,6,105);
+    rod(add(h,[4,10*i,10]),add(h,[-9,23*i,37]),7,.1,silver,6,85)
+  }
+  rod(add(h,[9,0,12]),add(h,[3,0,44]),7,.2,ice,5,88);
+  egg([16,0,z+4],6,7,10,ice,7,90)
+}
+
+// A walking suit of gilded armour. The halo tracks the solar cross.
+function sunTitan(w,t){
+  let wind=w.mode===1?1-w.timer/w.duration:0,slam=w.mode===2?sin(PI*(1-w.timer/w.duration)):0;
+  let z=w.mode===4?37:62+sin(t*3)*2-14*slam;
+  const plum=0x552955,bronze=0xa95428,light=w.rage?0xff7136:0xffea7d;
+  for(let j=0;j<16;j++){
+    let a=TAU*j/16+t*.42;
+    let point=(u,r)=>[-23,r*cos(u),z+27+r*sin(u)];
+    rod(point(a,44),point(a+.4,44),2,2,gold,6,60);
+    rod(point(a,43),point(a,j%2?53:64),5,.1,j%2?bronze:light,5,44)
+  }
+  for(let i of [-1,1]){
+    let s=w.march?i*sin(w.bstep):0;
+    let knee=[11+s*10,i*17,z*.43],foot=[s*22,i*21,7+max(0,i*cos(w.bstep))*(w.march?11:0)];
+    rod([0,i*13,z-16],knee,14,9,plum);rod(knee,foot,11,13,bronze);
+    egg(knee,13,12,11,gold,8,44);egg(foot,18,12,8,plum);
+    let shoulder=[0,i*33,z+8],elbow=[-7,i*51,z-6+wind*17];
+    let fist=[25+slam*32,i*(47-wind*10),z-14+wind*58-slam*26];
+    rod(shoulder,elbow,12,11,plum);rod(elbow,fist,14,16,bronze,9,43);
+    egg(shoulder,23,19,19,gold,10,61);egg(add(shoulder,[0,0,6]),22,18,15,plum);
+    rod(add(shoulder,[0,0,12]),add(shoulder,[-9,11*i,33]),9,.1,gold);
+    egg(fist,16,15,16,gold,9,46);
+    for(let j=-1;j<=1;j++)egg(add(fist,[10,j*7,-5]),8,5,9,plum)
+  }
+  rod([0,0,z-30],[0,0,z+15],20,32,plum,10);
+  for(let j=0;j<3;j++)rod([0,0,z-19+j*10],[0,0,z-13+j*10],23+j*3,26+j*3,gold,10,53);
+  egg([28,0,z+1],8,12,13,bronze);egg([34,0,z+1],5,8,9,light,8,80);
+  let h=[5,0,z+34];egg(h,19,18,20,bronze,10,33);
+  rod(add(h,[0,0,-1]),add(h,[0,0,7]),19,20,coal,10);
+  rod(add(h,[0,0,7]),add(h,[0,0,12]),21,20,gold,10,66);
+  for(let i of [-1,1])rod(add(h,[19,2*i,2]),add(h,[16,11*i,5]),2.6,1,light,6,93);
+  rod(add(h,[19,0,-15]),add(h,[20,0,15]),3,4,gold)
+}
+
+function roadHound(w,t){
+  let z=12+sin(t*10)*1.6+(w.mode===1?4:0),fur=0x502944;
+  egg([0,0,z],16,8,8,fur);egg([12,0,z+6],9,8,9,0xc54827);
+  egg([19,0,z+3],6,5,4,0xffbb62);
+  for(let i of [-1,1]){
+    rod([10,i*5,z+10],[6,i*10,z+20],4,.15,fur,5);
+    egg([18,i*5,z+8],2,2,2,0xffed54,6,80);
+    for(let j of [-1,1])rod([j*9,i*5,z],[j*9+4*i*j*sin(t*10),i*6,1],4,2,fur,5)
+  }
+  bend(0xdf5028,5,[-11,0,z],[-23,sin(t*7)*4,z+6],[-28,3,z+14])
+}
+function stagBeetle(w,t){
+  let z=10+sin(t*7)+(w.mode===1?5:0);
+  egg([-4,0,z],16,13,11,0x117688,9,53);egg([10,0,z],9,11,8,navy);
+  for(let i of [-1,1]){
+    egg([16,i*7,z+2],2,2,2,0xff5231,6,70);
+    bend(gold,3,[13,i*6,z],[22,12*i,z+2],[27,i*3,z+9]);
+    rod([7,i*4,z+9],[-14,i*4,z+7],2,1,trim,5);
+    for(let j=-1;j<=1;j++)bend(navy,3,[j*8,i*7,z],[j*10,i*17,z],[j*12+sin(t*11+j)*3,i*21,1])
+  }
 }
