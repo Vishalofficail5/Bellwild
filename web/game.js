@@ -10,7 +10,7 @@ function resize(){
   c.setTransform(R,0,0,R,0,0);c.imageSmoothingEnabled=false
 }
 resize();addEventListener('resize',resize);
-let w={},core,ptr,worldMem,siteMem,wallMem,shotMem,ground;
+let w={},core,ptr,worldMem,siteMem,wallMem,shotMem,patrolMem,ground;
 let cx,cy,camX,camY,viewVX=0,viewVY=0,started=false,scene='play',t=0,shake=0;
 let effects=[],keys=new Set(),held={},queue={},last=0,debt=0;
 const X=x=>round((x-cx+W/2)*R)/R,Y=y=>round(((y-cy)*S+H/2)*R)/R;
@@ -21,7 +21,7 @@ function block(data){
 }
 function begin(save={}){
   debt=0;shake=0;clearInput();
-  worldMem.fill(0);shotMem.fill(0);effects=[];scene='play';started=false;queue={};keys.clear();held={};
+  worldMem.fill(0);shotMem.fill(0);patrolMem.set(patrols.flat());effects=[];scene='play';started=false;queue={};keys.clear();held={};
   core.bw_start(ptr,...siteMem,save.wins||0,save.relics||0,save.camp||0);
   read();camX=w.x;camY=w.y;camera(1);syncMusic()
 }
@@ -125,6 +125,14 @@ function actor(player){
     overlap.globalCompositeOperation='source-over'
   }
 }
+function roadEnemy({x,y,k}){
+  const heavy=patrolMem[k+4]===2,life=patrolMem[k+5],mode=patrolMem[k+6];
+  rig({boss:heavy?10:9,bf:patrolMem[k+8],bhurt:patrolMem[k+9],mode,timer:patrolMem[k+7]},t,false);
+  c.save();c.translate(X(x),Y(y));c.globalAlpha=.63;c.drawImage(shadow,-160,-160,320,320);
+  c.globalAlpha=1;c.drawImage(sheet,-160,-160,320,320);
+  bar(-15,-40,30,6,life/(heavy?48:34),'#251933','#be302b','#ffa45d');
+  c.restore()
+}
 function wildlife(){
   // Resting fireflies in Moonfen and ochre leaves in the eastern canopy.
   let frost=clamp((-cy-110+cx*.085)/210),autumn=(1-frost)*clamp((cx+cy*.41-133)/230);
@@ -132,9 +140,10 @@ function wildlife(){
   if(zone>2){
     c.save();
     for(let i=1;i<66;i++){
-      let f=i*37.93,px=((f*7-cx+sin(t+i)*22)%W+W)%W,py=((i*i*43.73-cy*S+t*(zone===3?16:-32))%H+H)%H;
+      let f=i*37.93,px=((f*7-cx+sin(t+i)*22)%W+W)%W,py=((i*i*43.73-cy*S+t*(zone===3||zone>=6?16:-32))%H+H)%H;
       c.globalAlpha=.41+.32*sin(i+t*2);
-      if(zone===3)oval(c,'#ffc5f7',px,py,2.6,1.54,sin(t+i)*3);
+      if(zone===6)oval(c,'#e6fdff',px,py,1.4,1.4);
+      else if(zone===3||zone===7)oval(c,'#ffc5f7',px,py,2.6,1.54,sin(t+i)*3);
       else{glow(c,px,py,9,'#ff561b');diamond(px,py,1.5,'#ffce4a')}
     }
     c.restore();return
@@ -157,7 +166,7 @@ function air(){
   c.save();
   let fog=c.createLinearGradient(0,0,0,H);
   let zone=biome(cx,cy);
-  fog.addColorStop(0,zone===4?'#9c293777':zone===3?'#674aa466':'#0059ba73');fog.addColorStop(.57,'#1269be08');fog.addColorStop(1,'#03182e54');
+  fog.addColorStop(0,zone===7?'#a6389454':zone===6?'#78b4fa66':zone===5?'#b4542566':zone===4?'#9c293777':zone===3?'#674aa466':'#0059ba73');fog.addColorStop(.57,'#1269be08');fog.addColorStop(1,'#03182e54');
   c.fillStyle=fog;c.fillRect(0,0,W,H);
   c.save();c.transform(1,0,-1.78,1,0,0);c.globalCompositeOperation='screen';
   for(let i=-2;i<6;i++){
@@ -186,12 +195,24 @@ function draw(){
   c.drawImage(ground,round(tw+cx-W/2),round(th+cy*S-H/2),W,H,0,0,W,H);
   groundWarnings();warnings();
   let order=objects.filter(o=>abs(o.x-cx)<W/2+120&&(o.y-cy)*S>-H/2-50&&(o.y-cy)*S<H/2+232);
+  if(!w.boss)for(let k=0;k<patrolMem.length;k+=10){
+    let x=patrolMem[k+2],y=patrolMem[k+3];
+    if(!patrolMem[k+5]||abs(x-cx)>W/2+70||abs(y-cy)*S>H/2+70)continue;
+    order.push({type:'patrol',x,y,k});
+    if(patrolMem[k+6]===1){
+      let f=patrolMem[k+8],heavy=patrolMem[k+4]===2,angle=heavy?PI:PI/2;
+      let r=heavy?69:47;
+      arc(X(x),Y(y),r,f-angle,f+angle,'#ff7545',1.6,'#e4302452');
+      arc(X(x),Y(y),r*(1-patrolMem[k+7]/(heavy?.71:.45)),f-angle,f+angle,amber,1.6)
+    }
+  }
   order.push({type:'hero',y:w.y});
   if(w.boss)order.push({type:'enemy',y:w.by});
   else if(sleepingBell())order.push({type:'bell',y:arenas[0][1]});
   order.sort((a,b)=>a.y-b.y);
   for(let o of order){
     if(o.type=='hero')actor(true);
+    else if(o.type=='patrol')roadEnemy(o);
     else if(o.type=='enemy')actor(false);else if(o.type=='bell')sleeping();else prop(o)
   }
   air();wildlife();particles();hud()
@@ -217,7 +238,8 @@ async function init(){
   }else ground=makeGround();
   ptr=block(new Float64Array(fields.length))[0];
   siteMem=block(sites.flat());wallMem=block(walls);
-  let sh=block(new Float64Array(32*6));
+  let sh=block(new Float64Array(32*6)),enemies=block(patrols.flat());
+  patrolMem=new Float64Array(core.memory.buffer,...enemies);
   worldMem=new Float64Array(core.memory.buffer,ptr,fields.length);
   shotMem=new Float64Array(core.memory.buffer,sh[0],sh[1]);
   begin(loadSave());document.getElementById('load').remove();requestAnimationFrame(frame)
@@ -228,7 +250,7 @@ const saveKey='bellwild.journey.v1';
 function loadSave(){
   try {
     let a=JSON.parse(localStorage.getItem(saveKey));
-    if(a&&Number.isInteger(a.wins)&&a.wins>=0&&a.wins<=31&&Number.isInteger(a.relics)&&a.relics>=0&&a.relics<=31&&[1,2,3,4,5].includes(a.camp))return a
+    if(a&&Number.isInteger(a.wins)&&a.wins>=0&&a.wins<=255&&Number.isInteger(a.relics)&&a.relics>=0&&a.relics<=255&&Number.isInteger(a.camp)&&a.camp>=1&&a.camp<=camps.length)return a
   }catch{}
   return {}
 }
@@ -325,7 +347,7 @@ function tick(dt){
   let prev={...w};
   let buttons=(held.attack||queue.attack>0?1:0)|(queue.roll>0?2:0)|
     (held.guard||queue.guard>0?4:0)|(queue.flask>0?8:0)|(queue.use>0?16:0)|(queue.dash>0?32:0)|(queue.multi>0?64:0);
-  core.bw_step(ptr,...siteMem,...wallMem,shotMem.byteOffset,shotMem.length,dt,dx,dy,buttons);
+  core.bw_step(ptr,...siteMem,...wallMem,shotMem.byteOffset,shotMem.length,patrolMem.byteOffset,patrolMem.length,dt,dx,dy,buttons);
   read();
   for(let id of Object.keys(queue))queue[id]=max(0,queue[id]-dt);
   if(prev.boss!==w.boss || (prev.bhp>0)!==(w.bhp>0) || (prev.hp>0)!==(w.hp>0))syncMusic();
@@ -343,19 +365,26 @@ function tick(dt){
   if(w.heal>prev.heal){if(w.heal>.5){queue.flask=0;sound('heal')}burst(w.x,w.y,20,['#fffeca','#7affd1'])}
   if(w.slashEvent){queue.attack=0;sound('slash')}
   if(w.hitEvent){
+    if(w.trailKill)burst(w.targetX,w.targetY,26,['#77ffbf','#ffd94c','#ffffff'],8,98);
     sound('hit');shake=w.combo===3?4:2;
-    effects.push({star:true,x:mix(w.x,w.bx,.59),y:mix(w.y,w.by,.59),z:22,life:.14,full:.14});
+    effects.push({star:true,x:mix(w.x,w.targetX,.59),y:mix(w.y,w.targetY,.59),z:22,life:.14,full:.14});
     if(w.combo===3&&(prev.wins&1))effects.push({r:119,x:w.x,y:w.y,z:9,life:.28,full:.28,col:'#ffc955'})
-    burst(mix(w.x,w.bx,.6),mix(w.y,w.by,.6),17,['#fff5a9','#ffc442','#721828','#fee6da'],23,143)
+    burst(mix(w.x,w.targetX,.6),mix(w.y,w.targetY,.6),17,['#fff5a9','#ffc442','#721828','#fee6da'],23,143)
   }
   if(w.defendEvent){sound('parry');burst(w.x,w.y,18,['#b3f6ff','#ffffff','#ffe8a4'],16,114)}
   if(w.castEvent){
     if(w.castEvent==3)sound('ring');
     sound([6,9].includes(w.castEvent)?'slash':'slam');shake=w.castEvent===3?8:4;
-    if(w.castEvent===11){
-      for(let j=0;j<shotMem.length;j+=6)if(shotMem[j+5]===11&&!shotMem[j+4]){
+    if([11,15,19,20].includes(w.castEvent)){
+      for(let j=0;j<shotMem.length;j+=6)if(shotMem[j+5]===w.castEvent&&!shotMem[j+4]){
         burst(shotMem[j],shotMem[j+1],33,['#ff5413','#ff9a1c','#ffe585'],1,139);
+        if(w.castEvent===20)effects.push({r:104,x:shotMem[j],y:shotMem[j+1],z:0,life:.33,full:.33,col:'#ff9c66'});
         shotMem[j+5]=0
+      }
+    }else if(w.castEvent===18){
+      for(let j=0;j<4;j++){
+        let a=w.bf+j*PI/2-(w.mode===1?PI/4:0);
+        for(let n=0;n<400;n+=16)burst(w.bx+n*cos(a),w.by+n*sin(a),3,['#fff5d0','#ffb440'],5,58)
       }
     }else if(w.radius){
       effects.push({r:w.radius,x:w.bx,y:w.by,z:0,life:.32,full:.32,col:'#fff1bc'});
@@ -373,7 +402,7 @@ function tick(dt){
   if(w.boss&&w.bhp<=0&&prev.bhp>0){
     sound('win');shake=8;burst(w.bx,w.by,85,['#fff2a3','#ffb723','#e67b20'],50,200)
   }
-  if(w.mode==5&&w.timer>0&&Math.random()<.43)burst(w.bx+Math.random()*70-35,w.by,2,['#ffb436','#fff4b3'],19,60);
+  if(w.boss&&w.mode==5&&w.timer>0&&Math.random()<.43)burst(w.bx+Math.random()*70-35,w.by,2,['#ffb436','#fff4b3'],19,60);
   if(w.relics!==prev.relics||w.wins!==prev.wins||w.camp!==prev.camp||w.flash>prev.flash&&w.notice===1)saveGame();
   if(w.end&&!prev.end)show('win');
   if(w.hp<=0&&w.death<=0)show('dead');

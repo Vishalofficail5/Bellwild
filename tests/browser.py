@@ -71,7 +71,7 @@ with sync_playwright() as runner:
     page.wait_for_function('!!impactBuffer && !!musicBuffer && !w.lock')
     assert page.evaluate('impactStarts===0 && !musicSource && !w.boss')
     page.keyboard.down('d')
-    page.wait_for_function('w.x > -515')
+    page.wait_for_function('w.x > arenas[0][0]-115')
     page.keyboard.up('d')
     page.wait_for_function('musicSource?.source.loop && musicSource.source.buffer===musicBuffer')
     page.keyboard.down('j')
@@ -122,13 +122,33 @@ with sync_playwright() as runner:
     page.reload()
     page.wait_for_function('w.wins===7 && w.maxhp===145 && w.camp===3 && !w.end')
     page.evaluate('''() => {
-       for (let i of [3,4]){
+       for (let i of [3,4,5,6,7]){
          begin({wins:7,relics:7,camp:i+1});
          worldMem[0]=arenas[i][0]-130;worldMem[1]=arenas[i][1]+34;
          for(let j=0;j<840;j++){tick(1/120);if(j%24===0){camera(1);draw()}}
          if(w.boss!==i+1 || !w.turn)throw Error('missing encounter')
        }
     }''')
+    # A completed five-warden save opens up the southern regions. Check
+    # both the old site storage keys and the new upper three bits.
+    for wins, relics, camp in [(31,31,5),(127,63,7),(255,255,8)]:
+        page.evaluate("save=>localStorage.setItem(saveKey,JSON.stringify(save))",
+                      dict(wins=wins, relics=relics, camp=camp))
+        page.reload()
+        page.wait_for_function("typeof w!=='undefined' && w.hp>0 && controls.length>0")
+        assert page.evaluate("[w.wins,w.relics,w.camp,w.end]") == [wins,relics,camp,0]
+    page.evaluate("""() => {
+        for(const kind of [1,2]){
+            begin({wins:31,camp:1});
+            const a=patrols.find(p=>p[4]===kind);
+            worldMem[0]=a[0]-39;worldMem[1]=a[1];
+            tick(1/120);camera(1);draw();
+            if(!w.trailTarget||w.boss)throw Error('missing patrol');
+            held.attack=true;
+            for(let n=0;n<250&&!w.trailKill;n++)tick(1/120);
+            if(!w.trailKill||w.wins!==31)throw Error('patrol defeat')
+        }
+    }""")
     page.close()
     phone = start(browser, True)
     phone.touchscreen.tap(*button(phone, 'multi'))
