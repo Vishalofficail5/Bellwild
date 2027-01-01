@@ -35,6 +35,29 @@ with sync_playwright() as runner:
         return hand[0]>10 && shoulder[1]>5 && Math.abs(hand[1])<1 &&
                Math.abs(tip[1])<1 && tip[0]>hand[0] && tip[2]>36
     }).every(Boolean)''')
+    # Each boot stays on the ground as the runner moves past it, including
+    # when strafing. The other boot is airborne halfway through the stance.
+    assert page.evaluate('''() => [0,PI/2,PI,-PI/2].every(face => {
+        const step=(stride,side=1)=>runStep({stride,face,runX:1,runY:0,moving:1},side)
+        const a=step(0), b=step(contactArc), c=step(TAU-1e-6)
+        return a[2]===0 && b[2]===0 && step(contactArc/2,-1)[2]>6 &&
+               hypot(...sub(a,c))<.001 && hypot(...sub(a,step(PI,-1)))<.001 &&
+               abs((a[0]-b[0])*cos(face)-(a[1]-b[1])*sin(face)-contactArc/.111)<.001
+    })''')
+    # Exercise the actual Blood stride and audio trigger at two speeds.
+    assert page.evaluate('''() => {
+        const original=sound
+        let steps=0
+        sound=id=>{if(id==='step')steps++}
+        try {
+            for (const guard of [false,true]) {
+                begin({camp:1}); held.guard=guard; keys.add('KeyW'); steps=0
+                for(let i=0;i<120;i++)tick(1/120)
+                if(steps!==floor(w.stride/PI) || steps<1)return false
+            }
+            return true
+        } finally {sound=original; begin()}
+    }''')
     # Count actual sample starts, independently of the synth for missed swings.
     page.evaluate('''() => {
         window.impactStarts=0;

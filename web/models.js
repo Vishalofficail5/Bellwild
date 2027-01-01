@@ -83,10 +83,23 @@ function egg(p,a,b,h,color,n=8,spec=10){
 function bend(col,r,...points){
   for(let i=1;i<points.length;i++)rod(points[i-1],points[i],r*(1-(i-1)/points.length),r*(1-i/points.length),col,6)
 }
-const iron=0x899dc1,silver=0xd0e9fa,navy=0x23304a,coal=0x170f24,gold=0xe5a63e,trim=0xffdd85,red=0xbe142b,velvet=0x710c26;
+const iron=0x899dc1,silver=0xd0e9fa,navy=0x23304a,coal=0x170f24,gold=0xe5a63e,trim=0xffdd85,red=0xbe142b,royal=0x1454ed,azure=0x258aff;
 const ease=n=>(n=clamp(n),n*n*(3-2*n));
+// Blood advances stride by .111 radians per world unit. Each boot supports
+// the runner for part of a cycle, then swings through with a lifted heel.
+const contactArc=.36*TAU;
+function runStep(w,side){
+  let phase=(w.stride+(side<0?PI:0))%TAU;
+  let swing=max(0,phase-contactArc)/(TAU-contactArc);
+  // Smoothstep keeps the same ground velocity on both sides of contact.
+  let distance=(contactArc/2-phase+TAU*ease(swing))/.111;
+  let lift=sin(PI*swing)**2*(7.5+2.4*cos(PI*swing));
+  let forward=cos(w.face)*w.runX+sin(w.face)*w.runY;
+  let lateral=-sin(w.face)*w.runX+cos(w.face)*w.runY;
+  return [forward*distance,lateral*distance,lift*w.moving]
+}
 function poseHeight(w,t){
-  return (1-cos(w.stride*2))*w.moving*(w.roll||w.dash?0:1)*1.22+sin(t*3)*.55-(w.guard||w.hurt?2:0)-(w.dash?3:0)
+  return (1-cos(w.stride*2-contactArc))*w.moving*(w.roll||w.dash?0:1)*1.22+sin(t*3)*.55-(w.guard||w.hurt?2:0)-(w.dash?3:0)
 }
 // Grip, sword mesh and attack ribbon all use the same local-space joints.
 // Forward is +X. The right elbow stays outside the line of the blade.
@@ -107,16 +120,23 @@ function swordPose(w,t,p){
   return {shoulder,elbow,hand,f,side,up,turn,base:add(hand,mul(f,5)),tip:add(hand,mul(f,36))}
 }
 function knight(w,t){
-  let walking=w.moving*(w.roll||w.dash?0:1),s=sin(w.stride)*walking,stride=abs(s)*2;
+  let walking=w.roll||w.dash?0:w.moving;
   let z=poseHeight(w,t),progress=w.swing?1-w.swing/w.span:0;
   let lunge=w.dash?1:sin(progress*PI);
   let blade=swordPose(w,t,progress);
+  let swing=w.guard?0:walking*cos(w.stride+.45)*(1-lunge);
   for(let i of [-1,1]){
-    let lift=max(0,i*cos(w.stride)*walking);
-    let step=i*(s*8.3+lunge*8);
-    let drift=w.moving?(-sin(w.face)*w.runX+cos(w.face)*w.runY):0;
-    let knee=[2+step*.53+lift*4,i*4+drift*step*.4,8+stride+lift*2.6],foot=[step*(1-.65*abs(drift)),i*4+drift*step*.72,2.3+lift*6.2];
-    rod([0,i*3,16+z],knee,3.2,2.8,navy);
+    let [x,y,lift]=walking?runStep(w,i):[0,0,0];
+    let foot=[i*lunge*8,i*4,2.3];
+    if(walking){
+      // Undo the torso lean at the ankles so planted soles stay level.
+      let h=lift+2.3-pivot;
+      foot=add(foot,[x*tilt+h*lean,y,h*tilt+pivot-2.3-x*lean])
+    }
+    let hip=[0,i*3,16+z],shin=sub(foot,hip);
+    let bend=Math.sqrt(max(1,9.7**2-hypot(...shin)**2/4));
+    let knee=add(mul(add(hip,foot),.5),mul(norm([-shin[2],0,shin[0]]),mix(2,bend,walking)));
+    rod(hip,knee,3.2,2.8,navy);
     rod(knee,foot,2.65,2,iron);egg(add(foot,[1,0,0]),3.8,2.6,2.3,0x493345);
     egg(knee,2.8,2.7,2.8,iron)
   }
@@ -124,16 +144,16 @@ function knight(w,t){
   let tail=walking*10+4+lunge*11, wave=sin(t*8)*1.6+sin(progress*TAU)*4+walking*sin(w.stride-.65)*2.6;
   for(let i=-2;i<2;i++){
     let p=j=>[-4,3*j,25+z],q=j=>[-8-tail*.5+abs(j),4*j+wave,15+z+walking*4+lunge*5],
-        r=j=>[-7-tail+sin(j*4+t*6)*1.5,4*j+wave*1.5,5+z+walking*10+lunge*11+abs(j*1.6)+sin(t*7+j)];
-    face(red,p(i),p(i+1),q(i+1),q(i));face(i%2?0xd51626:red,q(i),q(i+1),r(i+1),r(i));
+        r=j=>[-7-tail+sin(j*4+t*6)*1.5,4*j+wave*1.5,5+z+walking*(10+1.7*sin(w.stride*2-1.3))+lunge*11+abs(j*1.6)+sin(t*7+j)];
+    face(royal,p(i),p(i+1),q(i+1),q(i));face(i%2?0x206dff:royal,q(i),q(i+1),r(i+1),r(i));
     rod(r(i),r(i+1),.62,.62,gold,4)
   }
   rod([0,0,11+z],[0,0,22+z],6.4,7.1,iron,9,44);
   rod([0,0,13+z],[0,0,16+z],6.7,6.5,0x653729);egg([6,0,15+z],1,2,2,gold);
   for(let i of [-1,1]){
     let p=i===1?blade.shoulder:[0,-6,22+z];
-    let hand=i===1?blade.hand:[w.guard?12:5,w.guard?-3:-10,17+z];
-    let elbow=i===1?blade.elbow:[1,-10,15+z];
+    let hand=i===1?blade.hand:[w.guard?12:5+3.6*swing,w.guard?-3:-10,17+z+abs(swing)];
+    let elbow=i===1?blade.elbow:[1+2.4*swing,-10,15+z];
     rod(p,elbow,3.2,2.65,navy);egg(elbow,3,3,3,iron);
     rod(elbow,hand,3.1,2.45,iron,7,52);
     let cuff=add(hand,mul(sub(elbow,hand),.31));
@@ -158,16 +178,16 @@ function knight(w,t){
       }
       rod(base,tip,.7,.17,0xf1ffff,5,95);
       egg(base,1.93,1.93,1.93,trim,6,80);
-      egg(add(base,[1.1,0,.4]),1.19,1.19,1.19,w.charge?0x10eeab:0xd11529)
+      egg(add(base,[1.1,0,.4]),1.19,1.19,1.19,w.charge?0x10eeab:azure)
     }else{
       let h=w.guard?0:-1.17;
       function panel(x,y,z){return add(hand,[x*cos(h)-y*sin(h),x*sin(h)+y*cos(h),z])}
       let ctr=panel(5,0,0),pts=[[2,-7,9],[2,7,9],[2,7,-2],[2,0,-11],[2,-7,-2]].map(p=>panel(...p));
-      for(let j=0;j<5;j++){let a=pts[j],b=pts[(j+1)%5];face(red,ctr,a,b);rod(a,b,1,1,trim,5)}
+      for(let j=0;j<5;j++){let a=pts[j],b=pts[(j+1)%5];face(royal,ctr,a,b);rod(a,b,1,1,trim,5)}
       rod(pts[3],panel(5,0,9),.85,.85,trim);rod(panel(4,-7,3),panel(4,7,3),.91,.91,trim)
     }
   }
-  egg([0,0,25+z],6.8,6.8,3.4,red);
+  egg([0,0,25+z],6.8,6.8,3.4,royal);
   let head=[1,0,31+z];
   egg(head,7,7,7.4,iron,10,90);
   rod([1,0,26+z],[1,0,32+z],6.5,7.4,iron,10,35);
@@ -178,7 +198,7 @@ function knight(w,t){
     for(let j=0;j<3;j++)rod([7.4-i*i*j*.42,i*(j*1.3+1),26+z],[8.2-j*.55,i*(j*1.3+1),29+z],.46,.46,navy,4)
   }
   rod([8,0,28+z],[8.4,0,34+z],.8,.9,trim);egg([0,0,38+z],2.6,2.6,2,gold);
-  bend(0xed1731,3,[1,0,38+z],[-1,0,42+z],[-9,0,43+z],[-16,1,40+z+wave],[-22,2,40+z+wave])
+  bend(azure,3,[1,0,38+z],[-1,0,42+z],[-9,0,43+z],[-16,1,40+z+wave],[-22,2,40+z+wave])
 }
 
 function bell(base,axis){
